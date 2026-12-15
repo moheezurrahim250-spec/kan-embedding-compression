@@ -1,0 +1,5 @@
+stage,model,done,total,percent
+main (compress + probe),bert_uncased_L-4_H-256_A-4,175,175,100.0
+main (compress + probe),bert-base-uncased,175,175,100.0
+fine-tuning,all,240,240,100.0
+stability,all,240,240,100.0

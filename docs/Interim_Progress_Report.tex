@@ -1,0 +1,327 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\definecolor{accent}{HTML}{2B6FD6}
+\definecolor{accentlight}{HTML}{8AB4EE}
+\definecolor{greydark}{HTML}{8C8C84}
+\definecolor{greylight}{HTML}{C9C9C2}
+\definecolor{refgrey}{HTML}{7A7A7A}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\textbf{Geometry-Aware and Stability-Constrained KANs for Adaptive Embedding Compression:\\Interim Progress Report}}
+\author{Moheez Ur Rahim}
+\date{12 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+An interim account is given of a study in which Kolmogorov--Arnold Network (KAN) decoders are evaluated for compressing the input embedding table of Transformer encoders. At the time of writing, 446 of the 830 planned runs (54\%) have been completed: the compression stage has been finished for both encoders, and fine-tuning has been completed for most of the BERT-mini configurations. When the KAN latent matrix is stored in int4, an accuracy of 87.35\% is reached on AG News with a 5.4\,MB table for BERT-base. This is 3.7 points above full-table int2 quantisation at a similar size. The advantage of the KAN decoder over a parameter-matched MLP is found to grow with rank, reaching 2 to 7 points on all four test sets at rank 192. Int4 quantisation, however, remains effectively lossless at about a quarter of the original size and is not matched by any factorisation method after fine-tuning. Approximately 12 to 14 GPU-hours of work remain. All experiments are being conducted on a single free-tier NVIDIA T4, whose session limits and usage quota largely determine the pace of the study.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction and scope}
+
+Embedding tables account for a large share of the parameters of compact Transformer encoders. Their compression is therefore of practical interest wherever storage or transfer size is constrained. In the present study, it is examined whether a KAN decoder can reconstruct a compressed embedding table more faithfully than linear, MLP and quantisation baselines at the same storage cost. Four research questions, defined in the project proposal, are addressed:
+\begin{itemize}
+  \item reconstruction and downstream quality (RQ1);
+  \item adaptive selection of latent coordinates (RQ2);
+  \item optimisation stability (RQ3);
+  \item the quality--memory--latency trade-off (RQ4).
+\end{itemize}
+
+This report covers the state of the full experimental run as of 12 December 2026. The results presented are interim. Formal significance testing has been deferred until every stage has been completed.
+
+% ---------------------------------------------------------------------------
+\section{Experimental design}
+
+A quick-mode pilot study (3 seeds, reduced data splits) was carried out first. On the basis of its findings, five modifications were made before the full run:
+\begin{itemize}
+  \item a gradual, importance-based pruning schedule was introduced for the gated KAN;
+  \item learning rates were tuned separately for the KAN and MLP decoders;
+  \item a full-table int2 baseline was added;
+  \item quantised-latent hybrid variants were added;
+  \item the latency warm-up was extended.
+\end{itemize}
+The design adopted for the full run is summarised in Table~\ref{tab:design}.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Design of the full experimental run.}
+\label{tab:design}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Setting} \\
+\midrule
+Encoders & BERT-mini (L4/H256, approx.\ 11M parameters) and BERT-base (110M); vocabulary of 30{,}522 tokens \\
+Compressed component & Input word-embedding table only; fp16 table of 14.9\,MB (BERT-mini) and 44.7\,MB (BERT-base) \\
+Ranks $r$ & 16, 32, 64, 128 (BERT-mini); 32, 64, 128, 192 (BERT-base) \\
+Baselines & Truncated SVD, storage-matched SVD, row-wise int8 / int4 / int2 quantisation, parameter-matched MLP decoder with and without geometry loss \\
+Proposed variants & RBF-KAN decoder ($G = 8$) with and without geometry loss; gated KAN (a pool of $2r$ coordinates pruned to $r$); quantised-latent variants in which the latent matrix $A$ is stored in int8 or int4 \\
+Test cases & AG News (4-class news topic), SST-2 (sentiment), AI-vs-Human text detection (20{,}000-text balanced sample), STS-B (semantic similarity) \\
+Protocols & P1: frozen encoder with a logistic-regression probe (20{,}000 training texts, up to 7{,}600 test texts); P2: two epochs of fine-tuning with the embedding table frozen \\
+Seeds & Five for every trained method; deterministic baselines were run once \\
+Cost measures & Serialised size (bit-packed), end-to-end latency, peak GPU memory, decode-at-load time \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Every compressed table was evaluated after an fp16 round-trip, so that the reported accuracy corresponds exactly to the reported storage size.
+
+% ---------------------------------------------------------------------------
+\section{Computational setting and constraints}
+
+All experiments have been run on the free tier of Google Colab using a single NVIDIA T4 GPU (16\,GB, Turing architecture, approx.\ 65 TFLOPS in fp16). No paid compute has been available to the project. Three restrictions apply on this tier:
+\begin{itemize}
+  \item sessions are capped at about 12 hours;
+  \item idle sessions are disconnected after roughly 90 minutes;
+  \item a GPU usage quota is enforced, and once it is exhausted a GPU runtime may not be granted again for many hours.
+\end{itemize}
+The pace of the study has therefore been set mainly by these limits, not by the volume of computation. Work that would require one to two days of continuous GPU time on dedicated hardware has had to be spread over several days.
+
+The pipeline was designed with these constraints in mind:
+\begin{itemize}
+  \item \textbf{Immediate saving.} Each configuration is written to Google Drive as soon as it is completed, and every trained compressor required by a later stage is checkpointed.
+  \item \textbf{Clean stopping.} Each session is terminated by the notebook itself after 11 hours, before the platform limit is reached.
+  \item \textbf{Retries.} Model and dataset downloads are retried automatically after network interruptions.
+  \item \textbf{Contained failures.} A configuration that fails is logged and skipped after two attempts.
+\end{itemize}
+As a result, no completed work has been lost so far. The cost has been paid in wall-clock time, since progress depends on when a free GPU becomes available.
+
+% ---------------------------------------------------------------------------
+\section{Progress to date}
+
+The compression stage was completed on 11 December 2026 at 21:37 UTC. Fine-tuning was then run until the session ended at 22:42 UTC, during which BERT-mini was completed on AG News and SST-2 and partly completed on AI-vs-Human. The completion status by stage is given in Table~\ref{tab:progress}.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Completion by stage.}
+\label{tab:progress}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Stage} & \textbf{Model} & \textbf{Done} & \textbf{Total} & \textbf{Complete} \\
+\midrule
+Compression + probe (P1) & BERT-mini & 175 & 175 & 100\% \\
+Compression + probe (P1) & BERT-base & 175 & 175 & 100\% \\
+Fine-tuning (P2) & BERT-mini & 96 & 120 & 80\% \\
+Fine-tuning (P2) & BERT-base & 0 & 120 & 0\% \\
+Stability study (RQ3) & both & 0 & 240 & 0\% \\
+\midrule
+\textbf{All stages} & & \textbf{446} & \textbf{830} & \textbf{54\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In total, 352 fidelity and cost records (including the two uncompressed references), 1{,}408 probe results and 96 fine-tuning results have been collected. The following checks were carried out on all of them:
+\begin{itemize}
+  \item \textbf{No divergence.} No divergence was observed in any trained compressor.
+  \item \textbf{No failures.} No configuration failed, so the error log is empty.
+  \item \textbf{No duplicates or gaps.} No result key appears twice, and all four probe results are present for every compressed model.
+  \item \textbf{Low seed variance.} The median standard deviation of probe accuracy across five seeds was 0.49 points. Under fine-tuning, standard deviations of 0.1--0.2 points (AG News) and 0.3--1.0 points (SST-2) were recorded.
+  \item \textbf{Measured fine-tuning rate.} The 96 BERT-mini fine-tuning runs were completed in 64 minutes, approximately 40 seconds per run, which is consistent with the earlier estimate.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Interim results}
+
+\subsection{Quantised latents at small storage budgets}
+
+The clearest result has been obtained at small storage budgets (Figure~\ref{fig:pareto}). When the KAN latent matrix is stored in 8 or 4 bits and the decoder is refitted, a substantially more accurate table is produced than with full-table int2 quantisation at a similar size. On BERT-base, the highest accuracy below the size of int4 was achieved by the int8-latent KAN at rank 192 (87.99\% at 8.2\,MB). Nearly the same accuracy was obtained by the int4-latent variant at only 5.4\,MB. Above approximately 11\,MB, the uncompressed model is matched by int4 quantisation, and no factorisation method is competitive.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.93\textwidth, height=8.6cm,
+  xmode=log, log basis x=10,
+  xmin=0.8, xmax=28, ymin=75, ymax=90,
+  xtick={1,2,5,10,20}, xticklabels={1\,MB,2\,MB,5\,MB,10\,MB,20\,MB},
+  ytick={76,80,84,88}, yticklabels={76\%,80\%,84\%,88\%},
+  xlabel={Stored embedding size (MB, log scale)},
+  ylabel={Accuracy (\%)},
+  ymajorgrids, grid style={black!10},
+  axis x line*=bottom, axis y line*=left,
+  tick label style={font=\small}, label style={font=\small},
+  legend style={at={(0.98,0.03)},anchor=south east,font=\footnotesize,draw=none,fill=white,fill opacity=0.9,text opacity=1,cells={anchor=west}},
+  legend cell align=left,
+  clip=false,
+]
+\addplot[refgrey, dashed, forget plot] coordinates {(0.8,88.54) (28,88.54)};
+\node[anchor=south west, font=\footnotesize, text=refgrey] at (axis cs:0.85,88.6) {Uncompressed fp16 table (44.7\,MB): 88.54\%};
+\addplot[greylight, dashed, thick, mark=*, mark size=1.6pt] coordinates {(2.27,78.83) (4.54,82.01) (9.13,84.89) (13.67,85.14)};
+\addlegendentry{SVD, storage-matched}
+\addplot[greylight, thick, mark=*, mark size=1.6pt] coordinates {(2.29,82.17) (4.57,84.22) (9.14,85.28) (13.71,85.79)};
+\addlegendentry{MLP + geometry loss}
+\addplot[greydark, thick, mark=*, mark size=1.6pt] coordinates {(2.29,81.87) (4.57,84.12) (9.14,85.67) (13.71,88.04)};
+\addlegendentry{KAN + geometry loss}
+\addplot[accentlight, very thick, mark=*, mark size=1.8pt] coordinates {(0.95,76.14) (1.84,80.47) (3.61,85.08) (5.39,87.35)};
+\addlegendentry{KAN-geo, latent in int4}
+\addplot[accent, very thick, mark=*, mark size=1.8pt] coordinates {(1.42,81.85) (2.77,84.12) (5.48,85.69) (8.18,87.99)};
+\addlegendentry{KAN-geo, latent in int8}
+\addplot[only marks, mark=square*, mark size=2.4pt, black!70] coordinates {(5.65,83.67) (11.24,88.45) (22.41,88.55)};
+\addlegendentry{Full-table quantisation}
+\node[above, font=\footnotesize\bfseries, text=accent] at (axis cs:5.39,87.5) {87.35\%};
+\node[anchor=north west, font=\footnotesize\bfseries, text=accent] at (axis cs:8.3,87.85) {87.99\%};
+\node[below left, font=\footnotesize] at (axis cs:5.65,83.6) {int2 83.7\%};
+\node[above right, font=\footnotesize] at (axis cs:11.24,88.7) {int4 88.5\%};
+\node[above right, font=\footnotesize] at (axis cs:22.41,88.7) {int8 88.5\%};
+\end{axis}
+\end{tikzpicture}
+\caption{Frozen-encoder probe accuracy on AG News (7{,}600 test texts) against stored embedding size for BERT-base; mean of five seeds for each trained method. At 5.4\,MB, an accuracy of 87.35\% is reached by the KAN with an int4 latent, 3.7 points above int2.}
+\label{fig:pareto}
+\end{figure}
+
+The effectiveness of the hybrid is explained by the fact that about 95\% of the stored bytes are held in the latent matrix $A$. Quantisation of $A$ is almost free once the small decoder has been refitted around the rounding error. At rank 128, the accuracy of the unquantised KAN-geo was matched by its int8-latent counterpart (85.69\% against 85.67\%) with 40\% less storage. The same pattern was observed on BERT-mini at a smaller scale: 86.2\% was reached by the int4-latent KAN at 1.3\,MB, compared with 84.9\% for int2 at 1.9\,MB.
+
+Fidelity, cost and the remaining three test sets are reported in Table~\ref{tab:fidelity} for BERT-base at rank 192, where the methods are most clearly separated.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\caption{Fidelity, cost and frozen-encoder probe results for BERT-base at rank 192 (mean of five seeds for trained methods). Latency is given per $32 \times 128$ batch.}
+\label{tab:fidelity}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Size} & \textbf{Rel.\ err.} & \textbf{kNN@10} & \textbf{Spectral} & \textbf{Latency} & \textbf{SST-2} & \textbf{AI-vs-} & \textbf{STS-B} \\
+ & \textbf{(MB)} & $\downarrow$ & $\uparrow$ & \textbf{fid.}\ $\uparrow$ & \textbf{(ms)} & \textbf{(\%)} & \textbf{Human (\%)} & ($\rho{\times}100$) \\
+\midrule
+Uncompressed & 44.71 & 0.000 & 1.000 & 1.000 & 49.7 & 84.5 & 98.8 & 59.3 \\
+int8 & 22.41 & 0.008 & 0.986 & 1.000 & 48.5 & 84.5 & 98.8 & 59.3 \\
+int4 & 11.24 & 0.144 & 0.790 & 0.992 & 48.5 & 85.6 & 98.9 & 59.4 \\
+SVD, storage-matched & 13.67 & 0.492 & 0.527 & 0.603 & 54.8 & 73.9 & 94.2 & 49.5 \\
+MLP & 13.71 & 0.427 & 0.521 & 0.847 & 59.1 & 78.3 & 96.4 & 45.6 \\
+MLP + geometry loss & 13.71 & 0.473 & 0.592 & 0.775 & 58.2 & 75.1 & 95.5 & 49.7 \\
+KAN & 13.71 & 0.337 & 0.538 & 0.933 & 59.5 & 83.3 & 98.1 & 63.4 \\
+KAN + geometry loss & 13.71 & 0.366 & 0.573 & 0.912 & 59.2 & 81.2 & 97.5 & 57.0 \\
+KAN, gated ($2r \to r$) & 13.71 & 0.397 & 0.567 & 0.885 & 59.5 & 81.1 & 97.3 & 58.2 \\
+MLP-geo, latent in int8 & 8.18 & 0.472 & 0.593 & 0.778 & 58.6 & 75.1 & 95.5 & 49.5 \\
+KAN-geo, latent in int8 & 8.18 & 0.376 & 0.552 & 0.911 & 58.2 & 81.2 & 97.5 & 57.2 \\
+KAN-geo, latent in int4 & 5.39 & 0.593 & 0.230 & 0.651 & 58.7 & 75.6 & 95.4 & 59.3 \\
+int2 & 5.65 & 0.873 & 0.094 & 0.962 & 48.4 & 67.4 & 92.9 & 34.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At this rank, an STS-B score of 63.4 was obtained with the plain KAN, which exceeds the 59.3 of the uncompressed model. Since a compressed table should not outperform the original, this value is treated as a probe artefact requiring investigation and not as a genuine gain.
+
+\subsection{First fine-tuning results (BERT-mini)}
+
+Fine-tuning (protocol P2) has been completed for BERT-mini on AG News and SST-2 at rank 32, corresponding to about 2.0\,MB per factorised table (Table~\ref{tab:ft}). The ranking observed under the frozen-encoder protocol was preserved: SVD and the MLP were outperformed by the KAN variants, while the uncompressed model was most closely approached by full-table quantisation.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Fine-tuning results for BERT-mini (mean $\pm$ standard deviation over five seeds; embedding table frozen; two epochs on 20{,}000 texts).}
+\label{tab:ft}
+\begin{tabular}{@{}lrcc@{}}
+\toprule
+\textbf{Method} & \textbf{Size (MB)} & \textbf{AG News (\%)} & \textbf{SST-2 (\%)} \\
+\midrule
+Uncompressed & 14.90 & $89.75 \pm 0.08$ & $81.93 \pm 0.89$ \\
+int8 & 7.51 & $89.74 \pm 0.09$ & $81.88 \pm 0.77$ \\
+int4 & 3.79 & $89.71 \pm 0.23$ & $81.40 \pm 0.22$ \\
+SVD, storage-matched & 2.00 & $87.67 \pm 0.09$ & $75.55 \pm 0.30$ \\
+MLP + geometry loss & 2.01 & $88.26 \pm 0.18$ & $76.83 \pm 0.68$ \\
+KAN + geometry loss & 2.01 & $88.37 \pm 0.12$ & $78.35 \pm 0.83$ \\
+KAN, gated ($2r \to r$) & 2.01 & $88.32 \pm 0.09$ & $77.80 \pm 0.95$ \\
+KAN-geo, latent in int8 & 1.13 & $88.42 \pm 0.21$ & $78.53 \pm 0.71$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The following differences were obtained from seed-paired comparisons:
+\begin{itemize}
+  \item \textbf{KAN-geo against storage-matched SVD.} Storage-matched SVD was outperformed on both datasets, by $+0.71$ points on AG News ($p < 0.001$) and $+2.80$ points on SST-2 ($p = 0.002$).
+  \item \textbf{KAN-geo against MLP-geo.} No difference was found on AG News ($+0.12$, $p = 0.40$). On SST-2 an advantage of $+1.51$ points ($p = 0.07$) was recorded, which rose to $+1.70$ points ($p = 0.04$) for the int8-latent KAN at 44\% less storage.
+  \item \textbf{Distance to int4.} A gap to int4 remained for KAN-geo: 1.3 points on AG News and 3.0 points on SST-2, at about half the storage of int4.
+\end{itemize}
+
+\subsection{Further observations from the probe results}
+
+\begin{itemize}
+  \item \textbf{KAN against MLP, by rank.} Across all 32 model--rank--dataset cells, MLP-geo was outperformed by KAN-geo in 19 cells ($+0.8$ points on average). The margin was found to depend strongly on rank. On BERT-base the two decoders were level at ranks 32 and 64, whereas at rank 192 a lead of 2 to 7 points was observed on every test set. A faster rise of spectral fidelity with rank was also seen for the KAN (0.91 against 0.78 at rank 192). This suggests that additional capacity is exploited more effectively by the nonlinear KAN decoder than by the MLP.
+  \item \textbf{The revised gate (RQ2).} The loss jump seen in the pilot was removed by the gradual pruning schedule. The gated KAN now remains within half a point of KAN-geo (13 of 32 probe wins, $-0.4$ points; $-0.05$ points after fine-tuning on AG News). However, a loss of neighbourhood structure was still recorded in every cell (kNN@10 $-0.016$). No benefit large enough to justify retaining adaptive selection as a contribution has yet been demonstrated.
+  \item \textbf{Latency and decode cost (RQ4).} When rows are decoded on the fly, BERT-base inference at rank 192 is slowed by 17--20\% (58--60\,ms against 49.7\,ms per $32 \times 128$ batch). No measurable delay is introduced by quantisation. If the table is instead decoded once at load time, a one-off cost of 17--27\,ms is incurred for BERT-base. Inference then proceeds at the uncompressed speed while the storage saving is retained.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Remaining work and time estimate}
+
+A total of 384 runs remain, estimated at 12 to 14 GPU-hours on the T4 (Table~\ref{tab:remaining}). Most of this time will be taken up by BERT-base fine-tuning.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Remaining work on a free-tier T4.}
+\label{tab:remaining}
+\begin{tabularx}{\textwidth}{@{}Xrlll@{}}
+\toprule
+\textbf{Stage} & \textbf{Runs left} & \textbf{Time per run} & \textbf{Total} & \textbf{Basis} \\
+\midrule
+Fine-tuning, BERT-mini, AI-vs-Human & 24 & $\sim$40 s & $\sim$16 min & Measured \\
+Fine-tuning, BERT-base (P2) & 120 & 4--5 min & 8--10 h & Estimated \\
+Stability study, BERT-mini & 120 & $\sim$40 s & $\sim$1.3 h & Measured \\
+Stability study, BERT-base & 120 & $\sim$55 s & $\sim$1.8 h & Measured \\
+Statistics, figures, final tables & -- & -- & $\sim$5 min & -- \\
+\midrule
+\textbf{Total} & \textbf{384} & & \textbf{12--14 h} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The measured rates were taken from the last session and from the logged compressor training times. The BERT-base fine-tuning figure remains the least certain. About 27 times more computation per token is required by BERT-base than by BERT-mini, but the T4 is not slowed in proportion at this batch size, so 4 to 5 minutes per run is expected rather than the roughly 18 minutes implied by strict scaling. This estimate will be revised once the first hour of BERT-base runs has been measured.
+
+Two further sessions are required on the free tier:
+\begin{enumerate}
+  \item \textbf{Session 1 (about 11\,h).} BERT-mini fine-tuning will be completed within the first 15 minutes. BERT-base fine-tuning will then be run until the session budget is reached.
+  \item \textbf{Session 2 (about 2--4\,h).} BERT-base fine-tuning will be completed and the full stability study will be run. The statistics (paired $t$-tests and Wilcoxon signed-rank tests with Holm correction), the figures and the final results tables will then be generated.
+\end{enumerate}
+
+Because a new session cannot always be started immediately after the previous one under the GPU usage quota, completion is expected within three to four calendar days.
+
+% ---------------------------------------------------------------------------
+\section{Limitations of the interim results}
+
+The results reported here are interim, and five caveats apply:
+\begin{itemize}
+  \item \textbf{Incomplete significance testing.} The probe win counts are descriptive, and the fine-tuning $p$-values are uncorrected tests on five seeds. Holm-corrected tests will be applied once every stage has been completed.
+  \item \textbf{Fine-tuning limited to the smaller model.} BERT-base, on which the largest KAN advantage was observed in the probe results, has not yet been fine-tuned. RQ1 cannot be settled until it has.
+  \item \textbf{Unexplained STS-B result.} At BERT-base rank 192, the uncompressed model was exceeded on STS-B by the plain KAN (63.4 against 59.3). Until this is explained, high-rank STS-B results should not be used in support of any claim.
+  \item \textbf{Untuned loss settings.} The geometry-loss weight, the KAN basis size ($G = 8$) and the gate penalty have not been tuned. Whether the gate result would change under a different penalty remains an open question.
+  \item \textbf{Embedding-table scope.} The embedding table accounts for about 21\% of the parameters of BERT-base and a much larger share of BERT-mini. All reported savings refer to the embedding table, not to the full model.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Next steps}
+
+\begin{enumerate}
+  \item Session 1 of the resumable notebook (v3) will be run: BERT-mini fine-tuning on AI-vs-Human will be completed, followed by BERT-base fine-tuning.
+  \item The measured BERT-base fine-tuning rate will be checked after the first hour, and the time estimate will be revised.
+  \item Session 2 will be run to complete fine-tuning and the stability study, after which the statistics, figures and results tables will be generated.
+  \item The STS-B result at BERT-base rank 192 will be investigated (probe settings, seed spread and a check against a second similarity measure).
+  \item On the basis of the BERT-base fine-tuning results, it will be decided whether the gate is retained as a contribution or reported as a negative ablation.
+  \item The results and discussion sections will be drafted around two findings: quantised latents below the size of int4, and the growing advantage of the KAN at higher rank.
+\end{enumerate}
+
+\end{document}

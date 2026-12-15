@@ -1,0 +1,99 @@
+{
+  "models": [
+    "google/bert_uncased_L-4_H-256_A-4",
+    "bert-base-uncased"
+  ],
+  "datasets": [
+    "ag_news",
+    "ai_human"
+  ],
+  "ai_human_csv": "/content/drive/MyDrive/AI_detector_dataset/AI_Human.csv",
+  "ai_human_rows": 20000,
+  "sts": true,
+  "ranks": {
+    "256": [
+      16,
+      32,
+      64
+    ],
+    "768": [
+      32,
+      64,
+      128
+    ]
+  },
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "methods": [
+    "svd",
+    "svd_matched",
+    "int8",
+    "int4",
+    "mlp",
+    "mlp_geo",
+    "kan",
+    "kan_geo",
+    "kan_geo_gate"
+  ],
+  "G": 8,
+  "grid_range": 2.0,
+  "steps": 3000,
+  "batch_rows": 4096,
+  "geo_rows": 1024,
+  "lr": 0.002,
+  "clip": null,
+  "lambda_rec": 1.0,
+  "lambda_geo": 0.5,
+  "lambda_cost": 0.02,
+  "tau": 0.05,
+  "gate_pool_factor": 2.0,
+  "gate_finetune_frac": 0.2,
+  "eval_rows": 5000,
+  "knn_k": 10,
+  "max_len": 128,
+  "enc_bs": 128,
+  "probe_train": 4000,
+  "probe_test": 2000,
+  "finetune": true,
+  "ft_rank_index": 1,
+  "ft_train": 4000,
+  "ft_test": 2000,
+  "ft_epochs": 1,
+  "ft_lr": 5e-05,
+  "ft_bs": 32,
+  "ft_methods": [
+    "original",
+    "svd",
+    "svd_matched",
+    "int8",
+    "mlp_geo",
+    "kan_geo",
+    "kan_geo_gate"
+  ],
+  "stability": true,
+  "stab_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "stab_lrs": [
+    0.001,
+    0.003,
+    0.01
+  ],
+  "stab_inits": [
+    "svd",
+    "random"
+  ],
+  "stab_schedules": [
+    "joint",
+    "bcd"
+  ],
+  "stab_steps": 2000,
+  "latency_reps": 50
+}

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+compressed_modules/
+*.pt
+*.pth
+.cache/
+hf_cache/
+*.aux
+*.log
+*.out
+*.synctex.gz
+.DS_Store

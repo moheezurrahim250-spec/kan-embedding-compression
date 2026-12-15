@@ -1,0 +1,312 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,shapes.misc}
+\usepackage{url}
+\usepackage{microtype}
+
+\definecolor{kanblue}{HTML}{2B6FD6}
+\definecolor{kannavy}{HTML}{0B3C8C}
+\definecolor{mlporange}{HTML}{D9822B}
+\definecolor{softblue}{HTML}{EEF4FC}
+\definecolor{softgrey}{HTML}{F3F3F1}
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\repourl}{\url{https://github.com/moheezurrahim250-spec/kan-embedding-compression}}
+\newcommand{\sd}[1]{{\scriptsize$\pm$#1}}
+
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.92}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.9}\renewcommand{\dbltopfraction}{0.92}\renewcommand{\dblfloatpagefraction}{0.9}
+\setcounter{topnumber}{4}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{6}\setcounter{dbltopnumber}{3}
+\begin{document}
+
+\title{Quantised-Latent Kolmogorov--Arnold Decoders for Extreme Embedding Compression in Transformer Encoders}
+
+\author{\IEEEauthorblockN{Moheez Ur Rahim}
+\IEEEauthorblockA{Department of Computer Science, National University of Computer and Emerging Sciences (FAST-NUCES)\\
+Karachi, Pakistan \\
+k248003@nu.edu.pk}}
+
+\maketitle
+
+\begin{abstract}
+The input embedding table is one of the largest single components of a compact Transformer encoder, yet it is usually compressed either by row-wise quantisation or by linear low-rank factorisation. In this work, the linear decoder of a factorised table is replaced by a radial-basis Kolmogorov--Arnold Network (KAN), trained with a geometry-aware objective that preserves cosine structure and local neighbourhoods. The latent matrix is further stored in 8 or 4 bits, and an adaptive gate for latent selection is evaluated as an ablation. The approach was assessed on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation, using four test sets, two evaluation protocols, five seeds and 830 runs on a single free-tier GPU. Below the storage of int4 quantisation, the quantised-latent KAN was found to dominate: on BERT-base, a 5.4\,MB table retained 87.4\% accuracy on AG News, 3.7 points above int2 at 5.6\,MB, with gains of 2.5--24.5 points across all four test sets. The KAN decoder reconstructed embeddings significantly more faithfully than the MLP in every setting, but its downstream advantage was rank-dependent and did not survive multiple-comparison correction at small ranks. Training was stable in all 240 optimisation trials, with initialisation, not random seed, governing quality. Int4 quantisation remained effectively lossless whenever a quarter of the original size was available.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Kolmogorov--Arnold networks, embedding compression, quantisation, low-rank factorisation, Transformer encoders, efficient NLP
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Compact encoders are routinely deployed where storage and transfer budgets are tight: on mobile devices, in browser extensions and in systems that ship many task-specific models. In such encoders the word-embedding table is disproportionately large. For BERT-base it occupies about 21\% of all parameters (44.7\,MB in fp16), and in a four-layer BERT-mini it is the majority of the model. Shrinking this table without degrading the encoder is therefore a practical problem in its own right, distinct from the much larger literature on compressing attention and feed-forward weights~\cite{zhu2024survey,liao2025cluscomp}.
+
+Two families of methods dominate. Row-wise quantisation stores each embedding with fewer bits; modern post-training methods make 4-bit storage nearly lossless for large models~\cite{frantar2023gptq,lin2024awq,dettmers2023qlora}, but accuracy collapses at 2 bits. Low-rank factorisation stores a thin latent matrix and a linear decoder; it reaches any budget but discards the nonlinear structure of the embedding manifold. Kolmogorov--Arnold Networks (KANs), which place learnable univariate functions on network edges~\cite{liu2025kan,liu2024kan2}, offer a middle ground: a decoder that remains small yet can bend. A recent study showed that a KAN decoder improves factorised Skip-gram embeddings~\cite{giudice2026kanfact}, but it was limited to static 50-dimensional vectors and intrinsic benchmarks. Meanwhile, careful comparisons have shown that KANs rarely beat parameter-matched MLPs outside symbolic regression~\cite{yu2024kanmlp}, offer no consistent gain in small language models~\cite{alves2026kanslm} and can suffer from slow, unstable training~\cite{raffel2026flashkat,yang2025kat}. Whether KAN decoding is worthwhile for Transformer embedding layers, once strong baselines and real storage are accounted for, has therefore remained an open question.
+
+This question is addressed here through a controlled study. The contributions are fourfold:
+\begin{itemize}
+\item A \emph{geometry-aware RBF-KAN decoder} for embedding tables is formulated, together with a \emph{quantised-latent} variant in which the latent matrix, which holds about 95\% of the stored bytes, is kept in int8 or int4 and the small decoder is refitted.
+\item A fair benchmark is reported: storage-matched SVD, a parameter-matched MLP, int8/int4/int2 quantisation, real bit-packed byte counts, two encoders, four test sets, frozen-encoder and fine-tuning protocols, five seeds and Holm-corrected tests.
+\item It is shown that, below int4 storage, the quantised-latent KAN defines the best accuracy--storage trade-off on BERT-base, whereas int4 remains the method of choice above it.
+\item Negative and stability findings are reported in full: the adaptive gate does not help, the KAN's downstream advantage over the MLP is rank-dependent, and optimisation quality is governed by initialisation rather than by seed.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  box/.style={draw=#1!70!black, fill=#1!8, rounded corners=2pt, align=center, inner sep=3pt, minimum height=0.95cm},
+  arr/.style={->, line width=0.6pt, draw=black!70}]
+\node[box=gray, minimum width=2.0cm] (E) {Pretrained table\\$\mathbf{E}\in\mathbb{R}^{V\times d}$};
+\node[box=kanblue, right=1.0cm of E, minimum width=2.45cm] (A) {Latent matrix $\mathbf{A}\in\mathbb{R}^{V\times r}$\\{\scriptsize stored in fp16, int8 or int4}};
+\node[box=gray, right=1.0cm of A, minimum width=2.25cm] (G) {Gate $\mathbf{g}=\sigma(\boldsymbol{\gamma})$\\{\scriptsize pool $2r\!\to\! r$ (ablation)}};
+\node[box=kanblue, right=1.0cm of G, minimum width=3.6cm] (K) {RBF-KAN decoder\\{\scriptsize $\hat{\mathbf{e}}=\mathbf{W}\mathbf{a}+\mathbf{b}+\sum_{i,k}\mathbf{c}_{ik}\,e^{-((z_i-\mu_k)/h)^2}$}};
+\node[box=gray, right=1.0cm of K, minimum width=2.1cm] (T) {Transformer\\encoder (BERT)};
+\draw[arr] (E) -- node[below]{\scriptsize SVD} (A);
+\draw[arr] (A) -- (G);
+\draw[arr] (G) -- node[below]{\scriptsize $z=\frac{a-m}{s}$} (K);
+\draw[arr] (K) -- node[above]{\scriptsize $\hat{\mathbf{E}}$} (T);
+\node[draw=kannavy, dashed, rounded corners=3pt, fit=(A)(G)(K), inner sep=4pt, label={[font=\scriptsize, text=kannavy]above:stored artefact: $\mathbf{A}$ (+ row scales) and decoder in fp16}] (S) {};
+\node[box=mlporange, below=0.55cm of G, minimum width=12.2cm, minimum height=0.7cm] (L)
+{$\mathcal{L}=\underbrace{\|\hat{\mathbf{E}}_{\mathcal{B}}-\mathbf{E}_{\mathcal{B}}\|^2/\|\mathbf{E}\|^2}_{\text{reconstruction}}
++\lambda_g\big[\underbrace{\|\hat{\mathbf{S}}-\mathbf{S}\|^2_{\text{off}}}_{\text{pairwise cosine}}+\underbrace{\mathrm{KL}(\mathbf{P}\,\|\,\hat{\mathbf{P}})}_{\text{local neighbourhood}}\big]+\lambda_c\,\overline{\mathbf{g}}$};
+\draw[arr, dashed, draw=mlporange!80!black] (L.north -| K) -- (K.south);
+\draw[arr, dashed, draw=mlporange!80!black] (L.north -| A) -- (A.south);
+\end{tikzpicture}
+\caption{Proposed compressor. The pretrained table is factorised by SVD into a thin latent matrix and decoded by a radial-basis KAN with a linear residual path, so training starts exactly at the SVD solution. The geometry terms match pairwise cosine similarities and soft $k$-nearest-neighbour distributions on sampled rows. In the quantised-latent variant, $\mathbf{A}$ is rounded row-wise to int8 or int4 and only the decoder is refitted.}
+\label{fig:method}
+\end{figure*}
+
+\section{Related Work}
+
+\textit{Compressing language models.} Surveys group compression into quantisation, pruning, distillation and factorisation~\cite{zhu2024survey}. Weight-only quantisation has advanced quickly: GPTQ uses second-order information for 3--4-bit weights~\cite{frantar2023gptq}, AWQ protects salient channels using activation statistics~\cite{lin2024awq}, QLoRA fine-tunes on top of 4-bit NormalFloat weights~\cite{dettmers2023qlora}, and ClusComp clusters weights into codebooks that can be fine-tuned~\cite{liao2025cluscomp}. These works target transformer blocks of large models. The embedding table, whose rows are looked up rather than multiplied, has received much less attention.
+
+\textit{Evaluating compressed embeddings.} Inkiriwang \emph{et al.} showed that reconstruction error alone is a poor proxy for downstream quality, and that neighbourhood and spectral metrics are more predictive~\cite{inkiriwang2025dimensions}. Takeshita \emph{et al.} found that half of the dimensions of sentence embeddings can be removed at random with little loss~\cite{takeshita2025randomly}, which suggests substantial redundancy. Both observations motivate the geometry-aware objective and the fidelity metrics used here.
+
+\textit{Kolmogorov--Arnold networks.} KANs were proposed as interpretable, parameter-efficient alternatives to MLPs~\cite{liu2025kan,liu2024kan2}. Li showed that Gaussian radial basis functions approximate the original B-splines well and are much faster~\cite{li2024kanrbf}. Generalisation bounds that scale with coefficient norms and basis smoothness have been derived~\cite{zhang2025kanbounds}. At scale, the Kolmogorov--Arnold Transformer replaced MLP blocks with group-rational KANs~\cite{yang2025kat}, and FlashKAT traced its slowdown to memory stalls~\cite{raffel2026flashkat}. Critical studies, however, found MLPs as good or better under matched budgets~\cite{yu2024kanmlp,alves2026kanslm}. The closest work to the present study is the KAN factorisation of Skip-gram embeddings~\cite{giudice2026kanfact}; it is extended here to contextual encoders, quantised latents, matched nonlinear baselines and downstream fine-tuning.
+
+\section{Method}
+
+
+
+\subsection{Factorised table with a KAN decoder}
+Let $\mathbf{E}\in\mathbb{R}^{V\times d}$ be the pretrained input embedding table. A latent matrix $\mathbf{A}\in\mathbb{R}^{V\times r}$ with $r\ll d$ is stored, and each row is decoded by a single RBF-KAN layer (Fig.~\ref{fig:method}). For a latent row $\mathbf{a}$, the coordinates are standardised as $z_i=(a_i-m_i)/s_i$, and the output is
+\begin{equation}
+\hat{\mathbf{e}}=\mathbf{W}\mathbf{a}+\mathbf{b}+\sum_{i=1}^{r}\sum_{k=1}^{G}\mathbf{c}_{ik}\exp\!\Big(-\Big(\frac{z_i-\mu_k}{h}\Big)^{2}\Big),
+\end{equation}
+with $G=8$ Gaussian centres $\mu_k$ evenly spaced on $[-2,2]$, following the RBF formulation of~\cite{li2024kanrbf}. The linear path is initialised from the truncated SVD ($\mathbf{A}=\mathbf{U}_r\boldsymbol{\Sigma}_r$, $\mathbf{W}=\mathbf{V}_r^{\top}$) and the spline coefficients $\mathbf{c}_{ik}$ from zero. Training therefore begins at the optimal linear solution and can only add nonlinear corrections. The stored artefact consists of $\mathbf{A}$ and the decoder in fp16, so the overhead over SVD is $rGd$ parameters. Rows are decoded either on the fly or once at load time.
+
+\subsection{Geometry-aware objective}
+Following evidence that neighbourhood structure predicts downstream quality better than reconstruction error~\cite{inkiriwang2025dimensions}, the normalised reconstruction loss is complemented by two geometry terms computed on a sampled sub-batch $\mathcal{B}$ of 1{,}024 rows. The first matches the off-diagonal cosine-similarity matrices $\mathbf{S}$ and $\hat{\mathbf{S}}$. The second is a Kullback--Leibler divergence between the soft neighbourhood distributions $\mathbf{P}=\mathrm{softmax}(\mathbf{S}/\tau)$ and $\hat{\mathbf{P}}$, with $\tau=0.05$ and $\lambda_g=0.5$.
+
+\subsection{Adaptive latent selection (ablation)}
+In the gated variant, a pool of $2r$ latent coordinates is trained with a sigmoid gate and a small sparsity cost $\lambda_c$. Between 30\% and 70\% of training, the pool is pruned gradually to $r$ coordinates using the importance score $I_i=g_i\,\|\mathbf{A}_{:,i}\|\,(\|\mathbf{W}_{:,i}\|+\|\mathbf{C}_i\|)$, after which the gate is folded into $\mathbf{A}$. A one-shot version, tested in a pilot study, caused a three- to four-fold loss spike and was replaced by this schedule.
+
+\subsection{Quantised latents}
+Because $\mathbf{A}$ holds about 95\% of the stored bytes, it is quantised row-wise with symmetric $b$-bit integers and fp16 scales ($b\in\{8,4\}$, bit-packed). With $\mathbf{A}$ frozen, the decoder is then refitted for 15\% of the original training steps to absorb the rounding error. The same procedure was applied to the MLP and SVD baselines to keep the comparison fair.
+
+\section{Experimental Setup}
+
+\textit{Encoders and budgets.} BERT-mini (4 layers, $d=256$) and BERT-base ($d=768$) share a 30{,}522-token vocabulary. Ranks $r\in\{16,32,64,128\}$ and $\{32,64,128,192\}$ were used respectively, and all sizes are reported as serialised, bit-packed bytes after an fp16 round-trip.
+
+\textit{Baselines.} The baselines were: truncated SVD; SVD with its rank raised to the KAN's byte budget (storage-matched); a one-hidden-layer GELU MLP decoder whose width was chosen to match the KAN's extra parameters, trained with and without the geometry loss; and row-wise int8, int4 and int2 quantisation of the full table. Learning rates were tuned per decoder family in a pilot study (KAN $3\times10^{-3}$, MLP $10^{-2}$), with cosine decay over 6{,}000 Adam steps on batches of 4{,}096 rows.
+
+\textit{Test cases and protocols.} Four test sets were used: AG News (4-class topic), SST-2 (sentiment), a balanced 20k-text AI-versus-human detection set (70/30 split) and STS-B (Spearman correlation). Under protocol P1, the encoder was frozen and a logistic-regression probe was trained on mean-pooled features (up to 20k training and 7{,}600 test texts). Under protocol P2, the encoder was fine-tuned for two epochs (learning rate $5\times10^{-5}$, batch size 32, sequence length 128) with the compressed table frozen, at $r=32$ (mini) and $r=64$ (base). Every trained configuration was run with five seeds. Differences were tested with seed-paired $t$-tests and Holm correction; with five seeds the Wilcoxon signed-rank test cannot reach $p<0.05$, so it was used only as a check.
+
+\textit{Compute.} All 830 runs (350 compression, 240 fine-tuning and 240 stability runs) were executed on a single NVIDIA T4 (16\,GB) available through free Colab and Kaggle tiers. Session and quota limits required a resumable pipeline that checkpoints each run to cloud storage.
+
+\section{Results}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_frontier.pdf}
+\caption{Accuracy--storage trade-off for BERT-base under the frozen-encoder protocol (mean $\pm$ s.d. over five seeds). The shaded band marks budgets below int4 quantisation. There, the KAN with an int8 or int4 latent forms the upper envelope on all four test sets and lies well above full-table int2.}
+\label{fig:frontier}
+\end{figure*}
+
+\subsection{Below int4: quantised latents dominate}
+
+Fig.~\ref{fig:frontier} and Table~\ref{tab:matched} summarise the central result. At a budget of about 5.5\,MB (12\% of the fp16 table), full-table int2 quantisation loses 4.9 points on AG News and 17.1 points on SST-2. At a slightly smaller size, the KAN with an int4 latent at $r=192$ is better on every test set: by 3.7 points on AG News, 8.2 on SST-2, 2.5 on AI-vs-Human and 24.5 on STS-B (all $p<0.005$, one-sample $t$-tests over seeds). The int8-latent KAN at $r=192$ is the most accurate model below the size of int4 (87.99\% at 8.2\,MB). Quantising the latent costs almost nothing once the decoder has been refitted: at $r=128$, the int8-latent KAN (85.69\%) matches its fp16 counterpart (85.67\%) with 40\% less storage. At equal latent rank, the KAN decoder also beats the MLP decoder after latent quantisation. At $r=192$ the margins are 2.1, 6.1 and 2.0 points on AG News, SST-2 and AI-vs-Human ($p<0.01$), whereas at $r=128$ the two are level. On BERT-mini, int2 is much less harmful (a 2.2-point loss on AG News), and the hybrid's gain shrinks to 1.3 points at two-thirds of the int2 size. The benefit therefore grows with model size. Fig.~\ref{fig:heatmap} breaks the comparison down by configuration. At very small budgets (about 1\,MB), int4 latents fall below int2 on the classification tasks, and the gains concentrate at $r\ge128$, where a quantised latent is still well under the int2 budget. Among equally quantised decoders, the KAN dominates the MLP and SVD at the two largest ranks.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_hybrid_heatmap.pdf}
+\caption{Gain of every quantised-latent configuration over full-table int2 (5.65\,MB) on BERT-base, frozen encoder (points; red = worse than int2). Configurations larger than 8.5\,MB are omitted.}
+\label{fig:heatmap}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Matched-storage comparison on BERT-base near 5.5\,MB (frozen encoder; trained methods: mean of five seeds). Rel.\ err.\ = relative reconstruction error; Spec.\ = spectral fidelity.}
+\label{tab:matched}
+\setlength{\tabcolsep}{2.6pt}
+\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & MB & AG & SST-2 & AI & STS-B & Rel.\,err. & Spec. \\
+\midrule
+\rowcolor{softgrey} Uncompressed (fp16) & 44.71 & 88.54 & 84.52 & 98.75 & 59.32 & 0.000 & 1.000 \\
+\rowcolor{softgrey} int4 (full table) & 11.24 & 88.45 & 85.55 & 98.87 & 59.38 & 0.144 & 0.992 \\
+\midrule
+int2 (full table) & 5.65 & 83.67 & 67.43 & 92.93 & 34.83 & 0.873 & 0.962 \\
+SVD-q8, $r$=192 & 5.93 & 84.42 & 72.82 & 94.03 & 48.60 & 0.523 & 0.546 \\
+MLP-geo-q8, $r$=128 & 5.48 & 85.40 & 74.93 & 95.06 & 49.04 & 0.524 & 0.750 \\
+KAN-geo-q8, $r$=128 & 5.48 & 85.69 & 75.34 & \best{95.60} & 48.41 & \best{0.466} & \best{0.835} \\
+\rowcolor{softblue} KAN-geo-q4, $r$=192 & \best{5.39} & \best{87.35} & \best{75.64} & 95.44 & \best{59.28} & 0.593 & 0.651 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Fine-tuning results (protocol P2; mean $\pm$ s.d. over five seeds; embedding table frozen). $^\dagger$\,significantly better than storage-matched SVD; $^\ddagger$\,significantly better than MLP-geo (paired $t$-test, Holm-corrected, $p<0.05$).}
+\label{tab:ft}
+\setlength{\tabcolsep}{4.2pt}
+\footnotesize
+\begin{tabular}{@{}lcccc|cccc@{}}
+\toprule
+& \multicolumn{4}{c|}{BERT-mini ($r=32$)} & \multicolumn{4}{c}{BERT-base ($r=64$)} \\
+Method & MB & AG News & SST-2 & AI-vs-Human & MB & AG News & SST-2 & AI-vs-Human \\
+\midrule
+\rowcolor{softgrey} Uncompressed (fp16) & 14.90 & 89.75\sd{0.08} & 81.93\sd{0.89} & 97.02\sd{0.49} & 44.71 & 93.21\sd{0.06} & 91.47\sd{0.69} & 98.58\sd{0.39} \\
+\rowcolor{softgrey} int8 & 7.51 & 89.74\sd{0.09} & 81.88\sd{0.77} & 96.99\sd{0.29} & 22.41 & 93.13\sd{0.10} & 91.81\sd{0.48} & 98.65\sd{0.29} \\
+\rowcolor{softgrey} int4 & 3.79 & 89.71\sd{0.23} & 81.40\sd{0.22} & 96.99\sd{0.28} & 11.24 & 93.21\sd{0.11} & 91.49\sd{0.35} & 98.72\sd{0.26} \\
+\midrule
+SVD (storage-matched) & 2.00 & 87.67\sd{0.09} & 75.55\sd{0.30} & 94.86\sd{0.24} & 4.54 & 89.80\sd{0.33} & 79.01\sd{0.84} & 96.14\sd{0.28} \\
+MLP + geometry & 2.01 & 88.26\sd{0.18} & 76.83\sd{0.68} & 94.41\sd{0.46} & 4.57 & 90.73\sd{0.16} & 84.95\sd{1.08} & 97.76\sd{0.24} \\
+KAN + geometry & 2.01 & 88.37\sd{0.12}$^\dagger$ & 78.35\sd{0.83} & \best{96.16}\sd{0.18}$^{\dagger\ddagger}$ & 4.57 & 90.89\sd{0.17} & 84.82\sd{2.79} & 97.75\sd{0.21}$^\dagger$ \\
+KAN, gated ($2r\!\to\! r$) & 2.01 & 88.32\sd{0.09} & 77.80\sd{0.95} & 95.81\sd{0.34} & 4.57 & \best{91.01}\sd{0.17} & \best{85.05}\sd{1.41} & 97.68\sd{0.52} \\
+\rowcolor{softblue} KAN-geo, int8 latent & \best{1.13} & \best{88.42}\sd{0.21} & \best{78.53}\sd{0.71} & 96.12\sd{0.11} & \best{2.77} & 90.87\sd{0.26} & 84.47\sd{2.13} & \best{97.78}\sd{0.23} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{KAN versus SVD and MLP decoders}
+
+Against storage-matched SVD, the KAN decoder had lower reconstruction error and higher kNN overlap in all eight model--rank cells (all significant after Holm correction), and spectral fidelity rose by 0.34 on average. It gave higher probe accuracy in 23 of 24 cells and higher fine-tuned accuracy in all six settings of Table~\ref{tab:ft}. After fine-tuning, the largest gain was 5.8 points on BERT-base SST-2. Fig.~\ref{fig:fidelity} shows how each training ingredient shapes the reconstructed geometry. The geometry loss roughly doubles kNN overlap at small ranks for both decoders, at a modest cost in reconstruction error. The KAN family has the lowest error and the highest spectral fidelity at every rank above 64. MLP-geo, however, matches or slightly exceeds KAN-geo on kNN overlap (0.59 against 0.57 at $r=192$). Against the parameter-matched MLP, the picture is therefore more nuanced.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_fidelity.pdf}
+\caption{Representation fidelity of the reconstructed BERT-base embedding table as a function of latent rank (mean $\pm$ s.d. over five seeds). The geometry loss lifts neighbourhood and pairwise-similarity preservation for both decoders. The KAN gives the lowest reconstruction error and the highest spectral fidelity, whereas the gated variant offers no improvement over KAN-geo.}
+\label{fig:fidelity}
+\end{figure*} Reconstruction error was significantly lower for the KAN in all eight cells, and spectral fidelity was higher (0.91 against 0.78 at $r=192$; Fig.~\ref{fig:rank}a). Downstream accuracy, however, was higher in only 15 of 24 probe cells, and none of these differences remained significant after correction. The gap depends strongly on rank (Fig.~\ref{fig:rank}b). On BERT-base the two decoders were within one point on the classification tasks at $r\le64$, whereas at $r=192$ the KAN led on every test set by 2.0--7.3 points. Under fine-tuning at $r=64$, the decoders were statistically indistinguishable on BERT-base. On BERT-mini, the KAN was significantly better on AI-vs-Human (+1.8 points). These results agree with the critical KAN literature~\cite{yu2024kanmlp,alves2026kanslm}: the KAN's extra flexibility appears as better geometry and pays off downstream mainly when the latent space has enough capacity to exploit it.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_rank.pdf}
+\caption{Where the KAN decoder helps. (a) Spectral fidelity of the reconstructed table rises faster with rank for the KAN than for the matched MLP. (b) Difference in frozen-probe score between KAN-geo and MLP-geo on BERT-base: negligible at small ranks, but 2--7 points at $r=192$.}
+\label{fig:rank}
+\end{figure}
+
+\subsection{Adaptive gate and fine-tuning}
+
+The gated KAN did not improve on its ungated counterpart. It lost neighbourhood structure in all eight cells (kNN@10 $-0.016$ on average, four cells significant) and had higher reconstruction error in seven. It won only 8 of 24 classification probe cells, no accuracy difference was significant under either protocol, and after fine-tuning it stayed within 0.6 points of KAN-geo. The gate is therefore reported as a negative ablation. Table~\ref{tab:ft} also shows the practical limit of factorisation: after fine-tuning, no factorised table reached int4. The remaining gaps on BERT-base were 2.3 (AG News), 6.7 (SST-2) and 1.0 (AI-vs-Human) points at 40\% of int4's storage, whereas int8 and int4 stayed within about 0.5 points of the uncompressed model (Fig.~\ref{fig:forest}). SST-2 is the most sensitive task: every factorised table loses 3--7 points on it, while the topic and detection tasks lose at most 2.5.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_finetune.pdf}
+\caption{Accuracy change relative to the uncompressed encoder after fine-tuning (mean $\pm$ s.d. over five seeds). Quantisation is lossless; factorised tables lose most on SST-2, and the int8-latent KAN matches KAN-geo at 40\% less storage.}
+\label{fig:forest}
+\end{figure}
+
+\subsection{Optimisation stability}
+
+None of the 240 stability runs diverged (Fig.~\ref{fig:stability}). Seed-to-seed variation was negligible: the standard deviation of the final loss was at most 0.005, and that of kNN overlap at most 0.006. Quality was instead governed by three choices. SVD initialisation reduced the KAN's final error by 32\% (BERT-mini) and 21\% (BERT-base) relative to random initialisation. Joint optimisation of latent and decoder beat block-coordinate descent. The KAN preferred a moderate learning rate, degrading at $10^{-2}$, whereas the MLP was best there. At each decoder's best setting, the KAN still reached 24\% (mini) and 15\% (base) lower error than the MLP. A stability regulariser was therefore not needed; SVD initialisation, joint training and a family-specific learning rate were sufficient.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_stability.pdf}
+\caption{Optimisation landscape over initialisation, schedule and learning rate (dot = mean, bar = range over five seeds, mostly hidden by the marker). Initialisation and learning rate matter; random seeds do not.}
+\label{fig:stability}
+\end{figure}
+
+\subsection{Latency and decoding cost}
+
+Decoding rows on the fly slowed BERT-base inference by 17--20\% at $r=192$ (58--60\,ms against 49.7\,ms per $32\times128$ batch on the T4), whereas dequantisation added no measurable delay. Decoding the table once at load time instead took 17--27\,ms. After that, inference runs at the uncompressed speed and the method becomes a pure storage and transfer saving. Fig.~\ref{fig:deploy} shows that the per-batch overhead appears only once the decoder is large ($r\ge128$); below that, the measured differences of a few percent are within timing noise on the shared GPU. On-the-fly decoding also raised peak GPU memory by up to about 0.5\,GB on BERT-base.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_deploy.pdf}
+\caption{Deployment cost on BERT-base (T4, batch $32\times128$). (a) End-to-end latency overhead of on-the-fly decoding; (b) one-off cost of decoding the full table at load time.}
+\label{fig:deploy}
+\end{figure}
+
+\section{Discussion and Limitations}
+
+The results support a simple deployment rule. When a quarter of the fp16 table is affordable, row-wise int4 quantisation should be used; it is lossless here, in line with findings for much larger models~\cite{frantar2023gptq,lin2024awq}. When the budget is tighter, a geometry-aware KAN with a quantised latent preserves considerably more accuracy than int2, particularly for the larger encoder. Several limitations remain. Only two encoders and one vocabulary were studied. The hybrid-versus-int2 comparison was made under the frozen-encoder protocol, because int2 was not included in the fine-tuning set. The geometry weight, basis size and gate penalty were not tuned. STS-B results at high rank were noisy (the int4-latent KAN had a standard deviation of 8.6 points), and the plain KAN at $r=192$ even exceeded the uncompressed encoder on STS-B (63.4 against 59.3), which points to a probe artefact rather than a genuine gain. Finally, AI-text detectors have been shown to misclassify non-native English writing disproportionately~\cite{liang2023detectors,wu2025detectionsurvey}. Whether compression changes such error patterns was not examined and should be checked before compressed detectors are deployed.
+
+\section{Conclusion}
+
+A geometry-aware RBF-KAN decoder with a quantised latent was proposed for compressing Transformer embedding tables and evaluated under matched storage against strong baselines. It produced the most faithful factorised embeddings and, below the size of int4, the best accuracy--storage trade-off. On BERT-base it retained 87.4\% AG News accuracy at 5.4\,MB, where int2 reached 83.7\%. Its advantage over a matched MLP was real in geometry but rank-dependent downstream; adaptive latent selection did not help; and training was stable once SVD initialisation was used. Future work will cover larger encoders, quantisation-aware training of the latent, and an audit of how compression affects fairness in detection tasks.
+
+\FloatBarrier
+\section*{Code and Data Availability}
+Code, notebooks, configurations, all 830 per-run results and the figure scripts are publicly available at \repourl.
+
+\raggedbottom
+\begin{thebibliography}{18}
+\footnotesize
+
+\bibitem{liu2025kan}
+Z.~Liu, Y.~Wang, S.~Vaidya, F.~Ruehle, J.~Halverson, M.~Solja\v{c}i\'{c}, T.~Y. Hou, and M.~Tegmark, ``KAN: Kolmogorov--Arnold networks,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+
+\bibitem{liu2024kan2}
+Z.~Liu, P.~Ma, Y.~Wang, W.~Matusik, and M.~Tegmark, ``KAN 2.0: Kolmogorov--Arnold networks meet science,'' \emph{arXiv:2408.10205}, 2024.
+
+\bibitem{li2024kanrbf}
+Z.~Li, ``Kolmogorov--Arnold networks are radial basis function networks,'' \emph{arXiv:2405.06721}, 2024.
+
+\bibitem{yang2025kat}
+X.~Yang and X.~Wang, ``Kolmogorov--Arnold Transformer,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+
+\bibitem{yu2024kanmlp}
+R.~Yu, W.~Yu, and X.~Wang, ``KAN or MLP: A fairer comparison,'' \emph{arXiv:2407.16674}, 2024.
+
+\bibitem{zhang2025kanbounds}
+X.~Zhang and H.~Zhou, ``Generalization bounds and model complexity for Kolmogorov--Arnold networks,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+
+\bibitem{raffel2026flashkat}
+M.~Raffel and L.~Chen, ``FlashKAT: Understanding and addressing performance bottlenecks in the Kolmogorov--Arnold Transformer,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol.~40, no.~11, pp.~8694--8702, 2026.
+
+\bibitem{alves2026kanslm}
+F.~Alves and R.~Vicente, ``Kolmogorov--Arnold networks for small language models,'' \emph{arXiv:2607.15525}, 2026.
+
+\bibitem{giudice2026kanfact}
+O.~Giudice and A.~Russo Russo, ``A KAN-based non-linear factorization for embedding layer compression,'' \emph{arXiv:2610.29424}, 2026.
+
+\bibitem{inkiriwang2025dimensions}
+N.~Inkiriwang, N.~B\"{o}l\"{u}c\"{u}, G.~Tarr, and M.~Rybinski, ``Do we really need all those dimensions? An intrinsic evaluation framework for compressed embeddings,'' in \emph{Findings Assoc. Comput. Linguist.: EMNLP 2025}, pp.~13305--13323, 2025.
+
+\bibitem{takeshita2025randomly}
+S.~Takeshita, Y.~Takeshita, D.~Ruffinelli, and S.~P. Ponzetto, ``Randomly removing 50\% of dimensions in text embeddings has minimal impact on retrieval and classification tasks,'' in \emph{Proc. Conf. Empirical Methods Natural Lang. Process. (EMNLP)}, pp.~27705--27726, 2025.
+
+\bibitem{zhu2024survey}
+X.~Zhu, J.~Li, Y.~Liu, C.~Ma, and W.~Wang, ``A survey on model compression for large language models,'' \emph{Trans. Assoc. Comput. Linguist.}, vol.~12, pp.~1556--1577, 2024.
+
+\bibitem{liao2025cluscomp}
+B.~Liao, C.~Herold, S.~H. Hashemi, S.~Vasilev, S.~Khadivi, and C.~Monz, ``ClusComp: A simple paradigm for model compression and efficient finetuning,'' in \emph{Findings Assoc. Comput. Linguist.: ACL 2025}, pp.~24779--24804, 2025.
+
+\bibitem{frantar2023gptq}
+E.~Frantar, S.~Ashkboos, T.~Hoefler, and D.~Alistarh, ``GPTQ: Accurate post-training quantization for generative pre-trained transformers,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2023.
+
+\bibitem{dettmers2023qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman, and L.~Zettlemoyer, ``QLoRA: Efficient finetuning of quantized LLMs,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~36, 2023.
+
+\bibitem{lin2024awq}
+J.~Lin, J.~Tang, H.~Tang, S.~Yang, W.-M. Chen, W.-C. Wang, G.~Xiao, X.~Dang, C.~Gan, and S.~Han, ``AWQ: Activation-aware weight quantization for on-device LLM compression and acceleration,'' in \emph{Proc. Mach. Learn. Syst. (MLSys)}, vol.~6, 2024.
+
+\bibitem{wu2025detectionsurvey}
+J.~Wu, S.~Yang, R.~Zhan, Y.~Yuan, L.~S. Chao, and D.~F. Wong, ``A survey on LLM-generated text detection: Necessity, methods, and future directions,'' \emph{Comput. Linguist.}, vol.~51, no.~1, pp.~275--338, 2025.
+
+\bibitem{liang2023detectors}
+W.~Liang, M.~Yuksekgonul, Y.~Mao, E.~Wu, and J.~Zou, ``GPT detectors are biased against non-native English writers,'' \emph{Patterns}, vol.~4, no.~7, Art.~no.~100779, 2023.
+
+\end{thebibliography}
+
+\end{document}
