@@ -1,6 +1,6 @@
 # Pilot Study: Geometry-Aware KAN Embedding Compression
 
-*Quick-mode run, 4 December 2026, Colab T4 GPU. Raw results are in `results_quick/`. This pilot follows the proposal's design rule that any stability intervention must first be justified by pilot evidence.*
+*Quick-mode run, 4 December 2026, T4 GPU. Raw results are in `results_quick/`. This pilot follows the proposal's design rule that any stability intervention must first be justified by pilot evidence.*
 
 ## 1. Setup
 

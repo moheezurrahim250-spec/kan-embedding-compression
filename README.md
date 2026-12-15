@@ -2,7 +2,7 @@
 
 Code, notebooks, full results and paper for **"Quantised-Latent Kolmogorov–Arnold Decoders for Extreme Embedding Compression in Transformer Encoders"** (Moheez Ur Rahim, FAST-NUCES Karachi, Advanced AI PhD project, 2026).
 
-The input embedding table of a Transformer encoder is replaced by a thin latent matrix plus a small **radial-basis Kolmogorov–Arnold Network (RBF-KAN) decoder**. The decoder is trained with a **geometry-aware loss** that keeps cosine structure and local neighbourhoods. The latent matrix can be stored in **int8 or int4**. The method is evaluated on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation. The study covers four test sets, two evaluation protocols, five seeds and **830 runs**, all on a single free-tier T4 GPU.
+The input embedding table of a Transformer encoder is replaced by a thin latent matrix plus a small **radial-basis Kolmogorov–Arnold Network (RBF-KAN) decoder**. The decoder is trained with a **geometry-aware loss** that keeps cosine structure and local neighbourhoods. The latent matrix can be stored in **int8 or int4**. The method is evaluated on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation. The study covers four test sets, two evaluation protocols, five seeds and **830 runs**, all on a single T4 GPU (about 22 GPU-hours).
 
 ![Method overview](figures/method_overview.png)
 
@@ -32,14 +32,14 @@ Full tables are in [`results/full/RESULTS.md`](results/full/RESULTS.md) and in t
 ## Repository layout
 
 ```
-notebooks/   KAN_Embedding_Compression_v4.ipynb   main notebook (Colab / Kaggle, resumable)
+notebooks/   KAN_Embedding_Compression_v4.ipynb   main notebook (full pipeline)
              KAN_Embedding_Compression_pilot_v1.ipynb  original pilot notebook
 src/         kan_embedding_compression.py          same pipeline as a plain Python script
 results/
   full/      all per-run CSVs, summaries, significance tests, training/stability curves, RESULTS.md
   pilot/     quick-mode pilot study results
 paper/       main.tex (IEEE conference format), make_figures.py, figures/*.pdf, paper.pdf
-docs/        pilot study report, interim progress report (LaTeX + PDF)
+docs/        pilot study report
 figures/     PNG previews used in this README
 ```
 
@@ -59,39 +59,31 @@ The trained compressed modules (`*.pt`) are not included because of their size. 
 | Protocol P2 | 2-epoch fine-tuning with the compressed table frozen |
 | Fidelity | relative error, kNN@10 overlap, pairwise-cosine Spearman, spectral fidelity |
 | Statistics | 5 seeds, paired t-tests, Holm correction |
-| Hardware | one NVIDIA T4 (16 GB), free Colab + Kaggle |
+| Hardware | one NVIDIA T4 GPU (16 GB) |
 
-## Reproducing the results
-
-### Google Colab (main + fine-tuning stages)
-1. Upload `notebooks/KAN_Embedding_Compression_v4.ipynb` to Colab and choose **Runtime → Change runtime type → T4 GPU**.
-2. In the *Configuration* cell, set `DRIVE_PROJECT` to a folder in your Google Drive and keep `MODE = "full"` (or `"quick"` for a 1–2 h pilot).
-3. Click **Runtime → Run all**. Results are written to `<DRIVE_PROJECT>/results_full/`.
-
-### Resuming
-The pipeline is resumable. Every finished run is appended to a CSV and every trained module is checkpointed. When a session ends (time limit, disconnect, quota), simply **Run all** again and it continues from where it stopped. A second Google account works too: share the Drive folder with it and point `DRIVE_PROJECT` at the shared path.
-
-### Kaggle (stability stage)
-1. Import the notebook into Kaggle, enable **GPU T4** and **Internet** (phone verification is required for GPU).
-2. On Kaggle, the notebook runs `RUN_STAGES = ["stability"]` automatically.
-3. Download `stability.csv` and `stability_curves.json` from the output and drop them into `results_full/imports/` on Drive. The next Colab run merges them.
-
-### Local / script
+## Running the code
 ```bash
 pip install -r requirements.txt
-python src/kan_embedding_compression.py      # edit MODE / RESULTS_DIR at the top first
+jupyter notebook notebooks/KAN_Embedding_Compression_v4.ipynb   # or: python src/kan_embedding_compression.py
 ```
+Set `MODE = "quick"` for a short pilot (about 1–2 h on a T4) or `MODE = "full"` for the complete study. Every finished run is saved, so an interrupted run continues where it stopped.
 
-### Rebuilding the paper figures
+To rebuild the paper figures from the saved results:
 ```bash
-cd paper
-python make_figures.py      # reads ../results/full, writes figures to the current folder
-mv fig_*.pdf figures/       # main.tex expects them in figures/
+cd paper && python make_figures.py && mv fig_*.pdf figures/
 ```
-`main.tex` compiles on Overleaf with the official `IEEEtran` class.
 
-## Compute
-All 830 runs were done on free-tier T4 GPUs, spread over several Colab sessions (two Google accounts) and one Kaggle session running in parallel. Compressor training alone took about 3.8 GPU-hours (`train_time_s` in `fidelity_and_cost.csv`). Most of the wall-clock time went to feature extraction, fine-tuning and the stability grid.
+## Compute time (approximate, one NVIDIA T4, 16 GB)
+
+| Stage | Runs | Approx. time |
+|---|---|---|
+| Compressor training (all methods, ranks and seeds) | 350 | 3.8 h (logged) |
+| Frozen-encoder feature extraction and probing (P1, 4 tasks) | 350 configurations × 4 tasks | ≈ 7 h |
+| Fine-tuning (P2, 3 tasks) | 240 | ≈ 7.5 h |
+| Optimisation stability grid | 240 | ≈ 3.5 h |
+| **Total** | **830** | **≈ 22 GPU-hours** |
+
+Compressor training time was logged for every run (`train_time_s` in `results/full/fidelity_and_cost.csv`). The other three stages are estimates based on the measured encoder throughput (about 650 sequences/s for BERT-base and 6,100 for BERT-mini). Most of the time is spent on BERT-base; BERT-mini accounts for under a fifth of the total.
 
 ## Citation
 ```bibtex

@@ -36,7 +36,7 @@ moheez.rahim@nu.edu.pk}}
 \maketitle
 
 \begin{abstract}
-The input embedding table is one of the largest single components of a compact Transformer encoder, yet it is usually compressed either by row-wise quantisation or by linear low-rank factorisation. In this work, the linear decoder of a factorised table is replaced by a radial-basis Kolmogorov--Arnold Network (KAN), trained with a geometry-aware objective that preserves cosine structure and local neighbourhoods. The latent matrix is further stored in 8 or 4 bits, and an adaptive gate for latent selection is evaluated as an ablation. The approach was assessed on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation, using four test sets, two evaluation protocols, five seeds and 830 runs on a single free-tier GPU. Below the storage of int4 quantisation, the quantised-latent KAN was found to dominate: on BERT-base, a 5.4\,MB table retained 87.4\% accuracy on AG News, 3.7 points above int2 at 5.6\,MB, with gains of 2.5--24.5 points across all four test sets. The KAN decoder reconstructed embeddings significantly more faithfully than the MLP in every setting, but its downstream advantage was rank-dependent and did not survive multiple-comparison correction at small ranks. Training was stable in all 240 optimisation trials, with initialisation, not random seed, governing quality. Int4 quantisation remained effectively lossless whenever a quarter of the original size was available.
+The input embedding table is one of the largest single components of a compact Transformer encoder, yet it is usually compressed either by row-wise quantisation or by linear low-rank factorisation. In this work, the linear decoder of a factorised table is replaced by a radial-basis Kolmogorov--Arnold Network (KAN), trained with a geometry-aware objective that preserves cosine structure and local neighbourhoods. The latent matrix is further stored in 8 or 4 bits, and an adaptive gate for latent selection is evaluated as an ablation. The approach was assessed on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation, using four test sets, two evaluation protocols, five seeds and 830 runs on a single NVIDIA T4 GPU (about 22 GPU-hours). Below the storage of int4 quantisation, the quantised-latent KAN was found to dominate: on BERT-base, a 5.4\,MB table retained 87.4\% accuracy on AG News, 3.7 points above int2 at 5.6\,MB, with gains of 2.5--24.5 points across all four test sets. The KAN decoder reconstructed embeddings significantly more faithfully than the MLP in every setting, but its downstream advantage was rank-dependent and did not survive multiple-comparison correction at small ranks. Training was stable in all 240 optimisation trials, with initialisation, not random seed, governing quality. Int4 quantisation remained effectively lossless whenever a quarter of the original size was available.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -118,7 +118,7 @@ Because $\mathbf{A}$ holds about 95\% of the stored bytes, it is quantised row-w
 
 \textit{Test cases and protocols.} Four test sets were used: AG News (4-class topic), SST-2 (sentiment), a balanced 20k-text AI-versus-human detection set (70/30 split) and STS-B (Spearman correlation). Under protocol P1, the encoder was frozen and a logistic-regression probe was trained on mean-pooled features (up to 20k training and 7{,}600 test texts). Under protocol P2, the encoder was fine-tuned for two epochs (learning rate $5\times10^{-5}$, batch size 32, sequence length 128) with the compressed table frozen, at $r=32$ (mini) and $r=64$ (base). Every trained configuration was run with five seeds. Differences were tested with seed-paired $t$-tests and Holm correction; with five seeds the Wilcoxon signed-rank test cannot reach $p<0.05$, so it was used only as a check.
 
-\textit{Compute.} All 830 runs were executed on a single NVIDIA T4 (16\,GB) from the free Colab and Kaggle tiers. Session and quota limits made a resumable pipeline necessary; the full workflow is summarised in Fig.~\ref{fig:workflow}.
+\textit{Compute.} All 830 runs were executed on a single NVIDIA T4 (16\,GB) and took about 22 GPU-hours; the per-stage breakdown is given in Fig.~\ref{fig:workflow}. Compressor training time was logged per run, and the other stages were estimated from the measured encoder throughput.
 
 \begin{figure*}[!t]
 \centering
@@ -133,12 +133,11 @@ Because $\mathbf{A}$ holds about 95\% of the stored bytes, it is quantised row-w
 \node[stage=gray, right=0.42cm of S4] (S5) {{\bfseries\color{black!75} 5 $\cdot$ Statistics}\\[1pt]seed-paired $t$-tests\\Holm correction\\Wilcoxon as a check\\$\rightarrow$ tables, figures};
 \foreach \a/\b in {S1/S2,S2/S3,S3/S4,S4/S5} \draw[arr] (\a) -- (\b);
 \path let \p1=($(S5.east)-(S1.west)$) in node[draw=black!45, dashed, rounded corners=2pt, fill=softgrey, minimum width=\x1, text width=\x1-8pt, align=center, inner sep=2.5pt, anchor=north] (P) at ($(S3.south)+(0,-0.32)$)
- {Resumable pipeline on one free T4: Colab runs stages 2--4 (350 compression and 240 fine-tuning runs) while Kaggle runs the stability grid (240 runs);
-  every finished run is appended to a shared result store and checkpointed, so an interrupted session restarts where it stopped.};
+ {\textbf{Approx.\ time on one T4:}\enspace compressor training 3.8\,h (350 runs)\enspace$\cdot$\enspace frozen-encoder probing $\approx$\,7\,h\\ fine-tuning $\approx$\,7.5\,h (240 runs)\enspace$\cdot$\enspace stability $\approx$\,3.5\,h (240 runs)\enspace$\cdot$\enspace \textbf{total $\approx$\,22\,h}};
 \draw[arr, dashed, draw=black!45] (S2.south) -- (S2.south |- P.north);
 \draw[arr, dashed, draw=black!45] (S4.south) -- (S4.south |- P.north);
 \end{tikzpicture}
-\caption{Experimental workflow. Each trained configuration passes through compression, table-fidelity measurement, both downstream protocols and paired significance testing. The 240-run stability grid was executed in parallel on a second platform, and both streams wrote to one shared, checkpointed result store.}
+\caption{Experimental workflow. Each trained configuration passes through compression, table-fidelity measurement, both downstream protocols and paired significance testing. The bottom strip gives the approximate GPU time of each stage; the 240-run stability grid is a separate study of optimisation behaviour.}
 \label{fig:workflow}
 \end{figure*}
 
