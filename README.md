@@ -47,6 +47,8 @@ The trained compressed modules (`*.pt`) are not included because of their size. 
 
 ## Experimental design
 
+![Experimental workflow](figures/workflow.png)
+
 | Component | Setting |
 |---|---|
 | Encoders | `google/bert_uncased_L-4_H-256_A-4` (BERT-mini, d = 256), `bert-base-uncased` (d = 768) |
