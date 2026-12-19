@@ -1,6 +1,6 @@
 # Quantised-Latent KAN Decoders for Extreme Embedding Compression
 
-Code, notebooks, full results and paper for **"Quantised-Latent Kolmogorov–Arnold Decoders for Extreme Embedding Compression in Transformer Encoders"** (Moheez Ur Rahim, FAST-NUCES Karachi, Advanced AI PhD project, 2026).
+Code, notebooks, full results and paper for **"Quantised-Latent Kolmogorov–Arnold Decoders for Extreme Embedding Compression in Transformer Encoders"** (Moheez Ur Rahim, National University of Computer and Emerging Sciences, Islamabad; Advanced AI PhD project, 2026).
 
 The input embedding table of a Transformer encoder is replaced by a thin latent matrix plus a small **radial-basis Kolmogorov–Arnold Network (RBF-KAN) decoder**. The decoder is trained with a **geometry-aware loss** that keeps cosine structure and local neighbourhoods. The latent matrix can be stored in **int8 or int4**. The method is evaluated on BERT-mini and BERT-base against storage-matched SVD, a parameter-matched MLP decoder and full-table int8/int4/int2 quantisation. The study covers four test sets, two evaluation protocols, five seeds and **830 runs**, all on a single T4 GPU (about 22 GPU-hours).
 
@@ -91,7 +91,7 @@ Compressor training time was logged for every run (`train_time_s` in `results/fu
   title  = {Quantised-Latent {Kolmogorov--Arnold} Decoders for Extreme Embedding Compression in Transformer Encoders},
   author = {Rahim, Moheez Ur},
   year   = {2026},
-  note   = {FAST-NUCES Karachi, Advanced AI course project},
+  note   = {National University of Computer and Emerging Sciences, Islamabad; Advanced AI course project},
   url    = {https://github.com/moheezurrahim250-spec/kan-embedding-compression}
 }
 ```

@@ -29,8 +29,7 @@
 \title{Quantised-Latent Kolmogorov--Arnold Decoders for Extreme Embedding Compression in Transformer Encoders}
 
 \author{\IEEEauthorblockN{Moheez Ur Rahim}
-\IEEEauthorblockA{Department of Computer Science, National University of Computer and Emerging Sciences (FAST-NUCES)\\
-Karachi, Pakistan \\
+\IEEEauthorblockA{National University of Computer and Emerging Sciences, Islamabad\\
 moheez.rahim@nu.edu.pk}}
 
 \maketitle
@@ -145,7 +144,7 @@ Because $\mathbf{A}$ holds about 95\% of the stored bytes, it is quantised row-w
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig_frontier.pdf}
+\includegraphics[width=\textwidth]{fig_frontier.pdf}
 \caption{Accuracy--storage trade-off for BERT-base under the frozen-encoder protocol (mean $\pm$ s.d. over five seeds). The shaded band marks budgets below int4 quantisation. There, the KAN with an int8 or int4 latent forms the upper envelope on all four test sets and lies well above full-table int2.}
 \label{fig:frontier}
 \end{figure*}
@@ -156,7 +155,7 @@ Fig.~\ref{fig:frontier} and Table~\ref{tab:matched} summarise the central result
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_hybrid_heatmap.pdf}
+\includegraphics[width=\columnwidth]{fig_hybrid_heatmap.pdf}
 \caption{Gain of every quantised-latent configuration over full-table int2 (5.65\,MB) on BERT-base, frozen encoder (points; red = worse than int2). Configurations larger than 8.5\,MB are omitted.}
 \label{fig:heatmap}
 \end{figure}
@@ -213,14 +212,14 @@ Against storage-matched SVD, the KAN decoder had lower reconstruction error and 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig_fidelity.pdf}
+\includegraphics[width=\textwidth]{fig_fidelity.pdf}
 \caption{Representation fidelity of the reconstructed BERT-base embedding table as a function of latent rank (mean $\pm$ s.d. over five seeds). The geometry loss lifts neighbourhood and pairwise-similarity preservation for both decoders. The KAN gives the lowest reconstruction error and the highest spectral fidelity, whereas the gated variant offers no improvement over KAN-geo.}
 \label{fig:fidelity}
 \end{figure*} Reconstruction error was significantly lower for the KAN in all eight cells, and spectral fidelity was higher (0.91 against 0.78 at $r=192$; Fig.~\ref{fig:rank}a). Downstream accuracy, however, was higher in only 15 of 24 probe cells, and none of these differences remained significant after correction. The gap depends strongly on rank (Fig.~\ref{fig:rank}b). On BERT-base the two decoders were within one point on the classification tasks at $r\le64$, whereas at $r=192$ the KAN led on every test set by 2.0--7.3 points. Under fine-tuning at $r=64$, the decoders were statistically indistinguishable on BERT-base. On BERT-mini, the KAN was significantly better on AI-vs-Human (+1.8 points). These results agree with the critical KAN literature~\cite{yu2024kanmlp,alves2026kanslm}: the KAN's extra flexibility appears as better geometry and pays off downstream mainly when the latent space has enough capacity to exploit it.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_rank.pdf}
+\includegraphics[width=\columnwidth]{fig_rank.pdf}
 \caption{Where the KAN decoder helps. (a) Spectral fidelity of the reconstructed table rises faster with rank for the KAN than for the matched MLP. (b) Difference in frozen-probe score between KAN-geo and MLP-geo on BERT-base: negligible at small ranks, but 2--7 points at $r=192$.}
 \label{fig:rank}
 \end{figure}
@@ -231,7 +230,7 @@ The gated KAN did not improve on its ungated counterpart. It lost neighbourhood 
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_finetune.pdf}
+\includegraphics[width=\columnwidth]{fig_finetune.pdf}
 \caption{Accuracy change relative to the uncompressed encoder after fine-tuning (mean $\pm$ s.d. over five seeds). Quantisation is lossless; factorised tables lose most on SST-2, and the int8-latent KAN matches KAN-geo at 40\% less storage.}
 \label{fig:forest}
 \end{figure}
@@ -242,7 +241,7 @@ None of the 240 stability runs diverged (Fig.~\ref{fig:stability}). Seed-to-seed
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_stability.pdf}
+\includegraphics[width=\columnwidth]{fig_stability.pdf}
 \caption{Optimisation landscape over initialisation, schedule and learning rate (dot = mean, bar = range over five seeds, mostly hidden by the marker). Initialisation and learning rate matter; random seeds do not.}
 \label{fig:stability}
 \end{figure}
@@ -253,7 +252,7 @@ Decoding rows on the fly slowed BERT-base inference by 17--20\% at $r=192$ (58--
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_deploy.pdf}
+\includegraphics[width=\columnwidth]{fig_deploy.pdf}
 \caption{Deployment cost on BERT-base (T4, batch $32\times128$). (a) End-to-end latency overhead of on-the-fly decoding; (b) one-off cost of decoding the full table at load time.}
 \label{fig:deploy}
 \end{figure}
