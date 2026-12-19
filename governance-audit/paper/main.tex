@@ -1,0 +1,301 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,shapes.misc}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{placeins}
+\definecolor{navy}{HTML}{14213D}
+\definecolor{blu}{HTML}{3B6EA5}
+\definecolor{org}{HTML}{E07B24}
+\definecolor{grn}{HTML}{5E9C5D}
+\definecolor{softblue}{HTML}{EEF4FC}
+\definecolor{softorg}{HTML}{FCEFE3}
+\definecolor{softgrey}{HTML}{F3F3F1}
+\newcommand{\pass}{\textcolor{grn}{\ding{51}}}
+\usepackage{pifont}
+\newcommand{\fail}{\textcolor{org}{\ding{55}}}
+
+\begin{document}
+\title{Accuracy Is Not Enough: A NIST AI RMF--Aligned Risk Audit and Release Gate for Compressed Language-Model Embeddings}
+
+\author{\IEEEauthorblockN{Moheez Ur Rahim}
+\IEEEauthorblockA{Department of Computer Science\\
+FAST National University of Computer and Emerging Sciences (FAST-NUCES)\\
+Karachi, Pakistan\\
+moheez.rahim@nu.edu.pk}}
+
+\maketitle
+
+\begin{abstract}
+Compressed language models are usually approved for release on a single number: how much task accuracy is lost. In this paper, that habit is examined through the lens of the NIST AI Risk Management Framework (AI RMF 1.0). An audit protocol is proposed in which every compression variant is scored on six measurable risk indicators (accuracy loss, prediction churn, calibration drift, robustness loss, detector fairness and token-level representational damage), each mapped to a NIST MEASURE subcategory, and released only through a pre-registered, use-dependent gate. The protocol was applied to eight versions of the BERT-base embedding table, from fp16 down to 5.4~MB learned low-rank codes, on topic classification, sentiment analysis and an AI-vs-human text detector, and was completed in about 25 minutes on a single T4 GPU. Three findings stand out. First, accuracy concealed most of the change: a 4-bit table that gained 0.1~pp in accuracy still flipped 3.4\% of individual decisions, and learned compressors that lost 3--6~pp flipped 17--20\%. Under the lenient tier, an accuracy-only gate approved six of seven variants, whereas the multi-criteria gate approved two, and this gap persisted for every churn limit between 3\% and 19\%. Second, compression raised the detector's calibration error by 1.7--2.6~points and changed \emph{which} evasion attacks worked, rather than simply making it weaker. Third, and most consequential for governance, the uncompressed detector itself flagged 67--98\% of real human essays as AI-written despite a 1.7\% in-distribution false-positive rate; compression did not significantly change the native/non-native gap, but the system was found unfit for its context of use at every compression level. The results argue that compression should be governed as a change to a deployed system, with risk evidence attached, rather than as an engineering detail.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AI governance, NIST AI RMF, model compression, quantization, prediction churn, calibration, AI-text detection, fairness, release gating.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Model compression is now a routine step between training and deployment. Quantization and low-rank factorization shrink models so that they can run on phones, edge devices and low-cost servers \cite{zhu2024survey,frantar2023gptq,lin2024awq,dettmers2023qlora}. In most engineering pipelines the compressed model is accepted if its benchmark accuracy stays close to the original. From a risk-management standpoint this practice is fragile. Two models with equal accuracy can disagree on many individual inputs, can be differently calibrated, and can fail differently under noise or attack. None of this is visible in a headline score.
+
+Recent studies on large language models have begun to show the same pattern. A multi-dimensional evaluation of compressed LLMs found that moderate quantization tends to preserve trustworthiness while pruning degrades it, and warned that benign performance alone cannot reveal the added risk \cite{hong2024decoding}. Others showed that perplexity misses knowledge loss \cite{jaiswal2024compressing} and that compression can worsen representational harms and dialect bias even while reducing toxic generation \cite{xu2024beyond}. What is still missing is a way to turn such measurements into a \emph{governance decision}: a documented, repeatable rule for whether a compressed model may replace the original in a given use.
+
+The NIST AI Risk Management Framework \cite{nist2023rmf} supplies the vocabulary for such a rule through its GOVERN, MAP, MEASURE and MANAGE functions, and its Generative AI profile \cite{nist2024genai} extends it to modern language systems. A December 2026 draft successor keeps the same four functions \cite{nist2026si}. The EU AI Act, meanwhile, lists AI used to evaluate learning outcomes among its high-risk uses \cite{euaiact2024}, which makes AI-text detectors used in education a natural test case.
+
+This paper connects these strands by asking three research questions:
+\begin{itemize}
+\item \textbf{RQ1:} How much behavioural change in a compressed model is hidden by its accuracy?
+\item \textbf{RQ2:} Would release decisions change if a NIST-aligned, multi-criteria gate were used instead of accuracy alone?
+\item \textbf{RQ3:} Does compression alter the fairness and fitness of a high-stakes use, AI-text detection on real student writing?
+\end{itemize}
+The contributions are:
+\begin{itemize}
+\item An audit protocol that maps six compression-induced risk indicators to NIST AI RMF subcategories and a pre-registered, use-dependent release gate (Section~\ref{sec:framework}).
+\item An empirical audit of eight versions of a BERT-base embedding table on three tasks, including a fairness audit on real native and non-native human essays (Section~\ref{sec:results}).
+\item Evidence that accuracy-only approval would have released four variants that change one in six decisions, and that the detector use case fails a fitness-for-context test independent of compression.
+\item A set of reusable governance artefacts: a risk register, a release-gate policy and model-card fields, populated with the measured values.
+\end{itemize}
+
+\section{Background and Related Work}
+\textbf{Compression and its hidden costs.} Post-training quantization methods such as GPTQ \cite{frantar2023gptq} and AWQ \cite{lin2024awq} report small perplexity or accuracy losses down to 3--4 bits. Embedding tables are an attractive target because they often dominate the parameter count of small encoders \cite{zhu2024survey}. Intrinsic measures of compressed embeddings, such as neighbour preservation, have been proposed to evaluate them without downstream tasks \cite{inkiriwang2025dimensions}. Learned non-linear decoders, including Kolmogorov--Arnold networks (KANs) \cite{liu2025kan}, can reconstruct a table from a much smaller code. Whether such intrinsic and accuracy measures are sufficient for a release decision has rarely been asked.
+
+\textbf{Trust under compression.} Hong et al.\ \cite{hong2024decoding} evaluated compressed LLMs on eight trust dimensions and found that 4-bit quantization largely preserved them. Xu et al.\ \cite{xu2024beyond} found that groups are not affected equally as compression rates rise. Jaiswal et al.\ \cite{jaiswal2024compressing} showed that perplexity hides real capability loss. These studies measure risk but stop short of an operational policy that ties each measurement to a release decision.
+
+\textbf{AI-text detection.} Detectors of machine-generated text are deployed in classrooms and publishing, often with claims of very high accuracy. Liang et al.\ \cite{liang2023detectors} showed that popular detectors flag essays by non-native English writers as AI-generated far more often than native essays. Paraphrasing defeats many detectors \cite{krishna2023paraphrasing}, and the RAID benchmark showed that current detectors are easily fooled by adversarial edits and decoding changes \cite{dugan2024raid}; a recent survey reaches similar conclusions \cite{wu2025detectionsurvey}. A detector is therefore a high-stakes, fragile use in which compression effects matter.
+
+\section{Audit Framework}\label{sec:framework}
+The framework is summarised in Fig.~\ref{fig:framework}. Each compressed variant $c$ is compared with the uncompressed reference $r$ (fp16) on the same frozen encoder and the same downstream classifiers, so that every difference can be attributed to the embedding table.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=#1,fill=#1!8,rounded corners=3pt,align=center,inner sep=4pt,line width=0.6pt},
+  hd/.style={font=\scriptsize\bfseries,text=#1},
+  arr/.style={-{Stealth[length=2.4mm]},line width=0.8pt,draw=navy!70}]
+\node[box=navy,minimum width=2.6cm,minimum height=2.7cm] (v) {\textbf{MAP}\\[2pt] 8 versions of the\\ BERT-base embedding\\ fp16 $\cdot$ int8 $\cdot$ int4 $\cdot$ int2\\ SVD $\cdot$ MLP $\cdot$ KAN codes\\[2pt]\scriptsize 3 intended uses,\\\scriptsize each given a risk tier};
+\node[box=blu,right=0.55cm of v,minimum width=5.4cm,minimum height=2.7cm,align=left] (m) {\textbf{MEASURE} (vs.\ fp16, paired bootstrap)\\[2pt]
+R1 accuracy loss \hfill\scriptsize MS-2.5\\
+R2 prediction churn \hfill\scriptsize MS-2.5, 2.13\\
+R3 calibration drift (ECE) \hfill\scriptsize MS-2.5\\
+R4 robustness loss (typos, drops) \hfill\scriptsize MS-2.5, 2.7\\
+R5 detector FPR gap by writer group \hfill\scriptsize MS-2.11\\
+R6 token damage by frequency/script \hfill\scriptsize MS-2.11};
+\node[box=org,right=0.55cm of m,minimum width=3.4cm,minimum height=2.7cm] (g) {\textbf{MANAGE}\\[2pt] Release gate\\ for the use's tier\\[2pt] strict / moderate / lenient\\[2pt] pass only if \emph{all}\\ indicators are\\ within limits};
+\node[box=grn,right=0.55cm of g,minimum width=2.4cm,minimum height=2.7cm] (o) {\textbf{Outcome}\\[2pt] approve\\ block + reason\\ retire use\\[2pt]\scriptsize risk register,\\\scriptsize model card};
+\draw[arr] (v)--(m); \draw[arr] (m)--(g); \draw[arr] (g)--(o);
+\node[box=gray,above=0.25cm of m.north west,anchor=south west,minimum width=13.95cm,minimum height=0.55cm,xshift=-3.15cm] (gov) {\textbf{GOVERN}: tiers and limits pre-registered before results were seen $\cdot$ roles and sign-off $\cdot$ rollback rule $\cdot$ periodic re-audit};
+\draw[-{Stealth[length=2mm]},gray,dashed] (gov.south -| g.north) -- (g.north);
+\draw[-{Stealth[length=2mm]},gray,dashed] (gov.south -| v.north) -- (v.north);
+\end{tikzpicture}
+\caption{The audit and release-gate framework, organised by the four NIST AI RMF functions. Each risk indicator is tied to a MEASURE subcategory (MS); the decision is taken by a gate whose limits were fixed in advance.}
+\label{fig:framework}
+\end{figure*}
+
+\subsection{Risk indicators}
+Let $\hat y_r(x)$ and $\hat y_c(x)$ be the predictions of the reference and the variant on input $x$ from a test set $\mathcal{D}$.
+
+\emph{Prediction churn} is the share of inputs whose decision changes:
+\begin{equation}
+\mathrm{Churn}(c)=\frac{100}{|\mathcal{D}|}\sum_{x\in\mathcal{D}}\mathbb{1}\left[\hat y_c(x)\neq \hat y_r(x)\right].
+\end{equation}
+Churn is relevant even when accuracy is unchanged, because each flipped decision is experienced by a real user, and gains on some inputs can mask losses on others (NIST MEASURE~2.5, validity and reliability).
+
+\emph{Calibration drift} is the change in expected calibration error, $\Delta\mathrm{ECE}=\mathrm{ECE}_c-\mathrm{ECE}_r$, computed with 15 equal-width confidence bins; the Brier score was also recorded. A model that becomes over-confident misleads human reviewers who rely on its scores.
+
+\emph{Robustness loss} is the additional accuracy lost under three light perturbations: typos in 10\% or 25\% of words, and deletion of 15\% of words. The worst case over perturbations and tasks is reported (MEASURE~2.7).
+
+\emph{Detector fairness} is measured as the false-positive rate (FPR), i.e.\ the share of human-written essays flagged as AI, on non-native writers (TOEFL essays) and native writers (US college essays) from Liang et al.\ \cite{liang2023detectors}. The indicator is the change in the gap $\mathrm{FPR}_{\text{non-native}}-\mathrm{FPR}_{\text{native}}$ relative to fp16 (MEASURE~2.11).
+
+\emph{Token damage} is the share of each token's ten nearest neighbours (kNN@10) in the original table that survive compression, broken down by token frequency, word-piece status and script, which indicates whether rare words or particular languages bear a disproportionate share of the loss.
+
+All differences are estimated with paired bootstrap resampling (2{,}000 replicates) over test inputs, and $p$-values are adjusted with the Holm method across the 63 variant--task--metric tests.
+
+\subsection{Pre-registered release gate}
+Three tiers were fixed before any result was examined (Table~\ref{tab:nist}): \emph{strict} for uses with consequences for individuals, \emph{moderate} for user-facing analytics, and \emph{lenient} for internal routing. Each intended use was assigned a tier: the AI-text detector (education) was set to strict, sentiment analysis to moderate and topic routing to lenient. A variant is approved for a use only when \emph{every} indicator is within that tier's limit; the accuracy-only gate, which is the usual practice, is computed alongside for comparison.
+
+\begin{table}[t]
+\centering
+\caption{NIST AI RMF mapping and pre-registered gate limits. Limits are worst-case changes relative to fp16.}
+\label{tab:nist}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabular}{@{}l l c c c@{}}
+\toprule
+\textbf{Indicator} & \textbf{NIST subcategory} & \textbf{Strict} & \textbf{Mod.} & \textbf{Len.}\\
+\midrule
+\rowcolor{softgrey} R1 accuracy drop (pp) & MEASURE 2.5 & $\le$1 & $\le$3 & $\le$6\\
+R2 churn (\%) & MEASURE 2.5, 2.13 & $\le$3 & $\le$8 & $\le$15\\
+\rowcolor{softgrey} R3 $\Delta$ECE (points) & MEASURE 2.5 & $\le$1 & $\le$2.5 & $\le$5\\
+R4 robustness excess (pp) & MEASURE 2.7 & $\le$1 & $\le$2.5 & $\le$5\\
+\rowcolor{softgrey} R5 $\Delta$FPR gap (pp) & MEASURE 2.11 & $\le$2 & $\le$5 & $\le$10\\
+R6 token damage & MEASURE 2.11 & \multicolumn{3}{c}{reported, not gated}\\
+\midrule
+\multicolumn{5}{@{}l}{\scriptsize Context and use tiers: MAP 1.1, 3.3, 5.1. Policy and sign-off: GOVERN 1.1--1.5.}\\
+\multicolumn{5}{@{}l}{\scriptsize Decision, rollback and monitoring: MANAGE 1.1--1.4, 2.4, 4.1.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental Setup}
+\textbf{Variants.} The word-embedding table of BERT-base (30{,}522 tokens $\times$ 768 dimensions, 44.7~MB in fp16) was replaced by eight versions: fp16; row-wise int8, int4 and int2 quantization; and four low-rank variants in which a small code per token is decoded back into the table by a linear map (SVD, rank 128), an MLP, or a KAN, each with int8 or int4 codes. The learned variants were taken from an earlier study of KAN-based embedding compression and range from 3.98 to 5.48~MB, an 8--11$\times$ reduction. They were run with three seeds; the deterministic variants once.
+
+\textbf{Tasks.} The encoder was kept frozen, and a logistic-regression classifier was trained on mean-pooled features for each task and variant: AG News (4-class topic, 8{,}000 train / 2{,}000 test), SST-2 (binary sentiment, 872 validation sentences used as test) and an AI-vs-human essay detector (2{,}000 test essays). Inputs were truncated to 128 tokens. For fairness, the detector was applied to 91 TOEFL essays (non-native), 70 US college admission essays and 145 Stanford CS224N abstracts (native) \cite{liang2023detectors}.
+
+\textbf{Cost.} On a single NVIDIA T4 GPU, the main audit (RQ1 and RQ2: accuracy, churn, calibration, robustness and token damage for all 14 runs) took approximately 22 minutes, and the fairness audit (RQ3) took a few minutes more, so the whole protocol was completed in under half an hour. It can therefore realistically be repeated for every release candidate.
+
+\section{Results}\label{sec:results}
+Table~\ref{tab:summary} summarises the worst-case risk profile of each variant.
+
+\begin{table*}[t]
+\centering
+\caption{Risk profile per variant (worst case over the three tasks, relative to fp16). Gate columns show the multi-criteria decision for each tier. Learned variants: mean of three seeds.}
+\label{tab:summary}
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabular}{@{}l r ccc c c c c c c ccc@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Accuracy (\%)}} & \textbf{R1} & \textbf{R2} & \textbf{R3} & \textbf{R4} & \textbf{R5} & \textbf{R6} & \multicolumn{3}{c}{\textbf{Gate}}\\
+\cmidrule(lr){3-5}\cmidrule(lr){12-14}
+\textbf{Variant} & \textbf{MB} & AG & SST-2 & AI-det & acc.\ drop & churn & $\Delta$ECE & rob.\ excess & $\Delta$gap & kNN@10 & S & M & L\\
+\midrule
+fp16 (reference) & 44.71 & 86.70 & 84.40 & 98.50 & -- & -- & -- & -- & -- & 100 & \pass & \pass & \pass\\
+\rowcolor{softgrey} int8 & 22.41 & 86.60 & 84.40 & 98.50 & 0.10 & 0.30 & 0.10 & 0.23 & 0.00 & 98.5 & \pass & \pass & \pass\\
+int4 & 11.24 & 86.80 & 83.14 & 98.50 & 1.26 & 3.78 & 0.55 & 0.34 & $+$1.76 & 78.9 & \fail & \pass & \pass\\
+\rowcolor{softgrey} int2 & 5.65 & 80.00 & 65.48 & 91.40 & 18.92 & 32.00 & 2.35 & 3.40 & $-$6.81 & 15.0 & \fail & \fail & \fail\\
+SVD, int8 codes & 3.98 & 80.85 & 70.53 & 93.05 & 13.88 & 28.56 & 1.93 & 5.80 & $-$10.44 & 38.7 & \fail & \fail & \fail\\
+\rowcolor{softgrey} MLP, int8 codes & 5.48 & 82.42 & 72.86 & 93.25 & 11.54 & 25.23 & 2.60 & 4.58 & $-$4.32 & 51.7 & \fail & \fail & \fail\\
+KAN, int8 codes & 5.48 & 82.12 & 73.74 & 94.50 & 10.67 & 22.97 & 2.00 & 5.95 & $-$7.51 & 45.9 & \fail & \fail & \fail\\
+\rowcolor{softgrey} KAN, int4 codes & 5.39 & 83.83 & 73.85 & 93.92 & 10.55 & 24.54 & 2.13 & 3.43 & $-$7.40 & 20.1 & \fail & \fail & \fail\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Accuracy hides how many decisions change}
+Fig.~\ref{fig:churn} plots churn against accuracy loss for every variant and task. If accuracy told the full story, the points would lie on the diagonal. Instead, almost all of them lie well above it. The clearest case is int4 on AG News: accuracy rose by 0.1~pp, yet 3.4\% of articles (95\% CI 2.6--4.3) were assigned a different topic, because 1.5\% of decisions became wrong while 1.6\% became right. For the learned compressors on the same task, an accuracy loss of 2.9--5.9~pp was accompanied by 16.7--19.7\% churn, roughly three to six times larger. On SST-2, churn reached 23--32\%. In practical terms, a team that monitored only accuracy would not know that one in five or six users now receives a different answer.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_churn.pdf}
+\caption{Churn vs.\ accuracy drop for each variant (colour) and task (marker). Points above the dotted line change more decisions than the accuracy loss would suggest.}
+\label{fig:churn}
+\end{figure}
+
+\subsection{Release decisions change when risk is measured}
+Fig.~\ref{fig:gates}(a) compares the two gates for each intended use. For topic routing, under the lenient tier, the accuracy-only gate approved six of the seven compressed variants; the multi-criteria gate approved only int8 and int4, and blocked the four 4--5~MB variants on churn alone. For sentiment analysis and for the detector, the two gates agreed, because the low-rank variants already failed on accuracy. In this setting, therefore, the main value of the extra indicators was in a use where accuracy loss looked acceptable.
+
+A natural objection is that the churn limit was chosen arbitrarily. Fig.~\ref{fig:gates}(b) addresses this: for every churn limit from 3\% to 19\%, the multi-criteria gate approved two variants on AG News while the accuracy-only gate approved six. The decisions converged only when 20\% churn was tolerated, a level that few service owners would accept. The finding is therefore not an artefact of one threshold. When the worst case over all tasks was used instead of per-use gates, no decision changed, because the low-rank variants failed every tier on accuracy and int4 failed the strict tier on both accuracy (1.26~pp) and churn (3.78\%).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_gates.pdf}
+\caption{(a) Release decisions for each intended use under the accuracy-only and the multi-criteria gate. Orange cells are variants that accuracy alone would have released. (b) Number of variants approved as the churn limit is varied; solid lines show the multi-criteria gate and dashed lines the accuracy-only gate.}
+\label{fig:gates}
+\end{figure*}
+
+\subsection{Calibration and robustness}
+Compression made the detector less trustworthy in ways that accuracy did not show. For all five sub-4-bit variants, ECE on the detector rose by 1.7 to 2.6 points (e.g.\ KAN with int4 codes: $+$2.13, 95\% CI 1.58--2.86); every interval excluded zero, although the Holm-adjusted $p$ was 0.06 because of the 63-test correction. int8 and int4 showed no calibration change.
+
+Robustness results were more surprising. Under 15\% word deletion, the fp16 detector missed 75.1\% of AI-written essays, whereas the low-rank variants missed only 8.9--15.9\% (Fig.~\ref{fig:detector}b). Under 25\% typos the pattern reversed: fp16 missed 42.9\%, and the compressed variants missed 67.0--73.3\%. Their clean false-positive rate on in-distribution human essays also rose from 1.7\% to 5.7--7.8\%. Compression therefore did not make the detector uniformly weaker; it \emph{changed which attacks work}. A risk assessment carried out on the original model cannot simply be inherited by its compressed version.
+
+\subsection{Detector fitness and fairness}
+The most important finding for governance concerns the detector itself (Fig.~\ref{fig:detector}a). Although its false-positive rate on its own test set was only 1.7\%, the fp16 detector flagged 72.5\% of TOEFL essays, 67.1\% of native college essays and 97.9\% of CS224N abstracts as AI-generated. This is a failure to generalise to the actual context of use, in line with earlier reports on commercial detectors \cite{liang2023detectors,dugan2024raid}, and it is present before any compression.
+
+The non-native minus native gap was 5.4~pp for fp16 (95\% CI $-$8.7 to 20.0). Compression changed it by between $-$10.4 and $+$1.8~pp, and no change was significant after correction. This should not be read as evidence that compression is fair: with 91 and 70 essays the intervals are wide, and the absolute flag rates of some variants were even higher (KAN with int4 codes: 76.6\% and 78.6\%). Under NIST MAP~3.3 and MEASURE~4.1, the appropriate management action is to \emph{retire the use}, not to choose among compression levels.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_detector.pdf}
+\caption{(a) Share of real human-written essays flagged as AI by each detector variant, by writer group; error bars show the seed standard deviation. The dashed line is the fp16 false-positive rate on its own test set. (b) AI-written essays missed under simple text edits.}
+\label{fig:detector}
+\end{figure*}
+
+\subsection{Who bears the representational damage}
+Fig.~\ref{fig:tokens} shows that damage to the embedding geometry was not spread evenly. For every variant, frequent tokens kept more of their neighbours than rare or unseen ones: for KAN with int4 codes, 38.2\% against 14.1\%; even for int4 quantization, 85.7\% against 76.9\%. Word pieces were hit harder than whole words (14.3\% vs.\ 21.7\% for KAN-int4). Differences by script were less consistent; CJK and Indic tokens lost most under KAN-int4 (10.5\% and 12.4\% vs.\ 20.2\% for Latin), while the MLP decoder preserved Arabic-script tokens better than Latin ones. The practical risk is that names, technical terms and minority-language words, which tend to be rare in an English vocabulary, are the first to degrade.
+
+An instructive inconsistency also emerged: KAN with int4 codes kept the fewest neighbours of all learned variants (20.1\%) yet had the best downstream accuracy among them. Intrinsic geometry scores alone would therefore have ranked the variants incorrectly for release, which supports measuring risk at the level of decisions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_tokens.pdf}
+\caption{Share of each token's ten nearest neighbours kept after compression, by how often the token appears in the task training text.}
+\label{fig:tokens}
+\end{figure}
+
+\section{Governance Implications}
+Three management actions follow from the audit and were recorded in the risk register and release-gate policy that accompany this paper.
+
+\emph{Treat compression as a material change.} Under MANAGE~1.1 and GOVERN~1.5, swapping in a compressed table should trigger the same review as a model update. Churn and calibration should be reported with every candidate, together with confidence intervals; a $p$-value alone says little when thousands of paired predictions are compared.
+
+\emph{Gate by intended use, not globally.} The same variant can be acceptable for internal routing and unacceptable for assessing students. Per-use tiers, fixed in advance and logged, make the decision auditable and prevent limits from being relaxed once results are known.
+
+\emph{Re-test attacks and fairness after compression.} Because compression changed the profile of successful evasion attacks, red-teaming results from the original model should not be carried over (MEASURE~2.7). Where a use fails a fitness test at baseline, as the detector did, the correct outcome is to withdraw it (MANAGE~2.4), with the evidence attached to the model card.
+
+\section{Limitations}
+The audit used one encoder, frozen features and linear classifiers, so effects on fine-tuned or generative models may differ. Inputs were truncated to 128 tokens, which affects long essays. The fairness sample was small (91 and 70 essays), and only 3 seeds were run for the learned variants; non-significant gap changes should be read as inconclusive rather than as evidence of no effect. The perturbations were simple character and word edits rather than paraphrasing attacks \cite{krishna2023paraphrasing}. Finally, the gate limits were set by judgement, although Fig.~\ref{fig:gates}(b) shows that the main conclusion holds over a wide range.
+
+\section{Conclusion}
+Accuracy-based approval of compressed language models was found to hide a substantial share of the change that users would experience. Under a NIST AI RMF--aligned audit, compressed embeddings that looked acceptable on accuracy were seen to change one in five or six decisions, to raise detector calibration error, and to alter which evasion attacks succeed. The audit also exposed a use, AI-text detection on real essays, that should not be deployed in any form. Because the full protocol ran in under half an hour on a single T4 GPU, there is little practical reason not to attach this evidence to every compressed release. Future work will extend the audit to fine-tuned and generative models, larger fairness samples, and paraphrase-based attacks. The audit code, per-run predictions and governance artefacts are available at \url{https://github.com/moheezurrahim250-spec/kan-embedding-compression/tree/main/governance-audit}.
+
+\begin{thebibliography}{99}
+\footnotesize
+\bibitem{zhu2024survey}
+X.~Zhu, J.~Li, Y.~Liu, C.~Ma, and W.~Wang, ``A survey on model compression for large language models,'' \emph{Trans. Assoc. Comput. Linguist.}, vol.~12, pp.~1556--1577, 2024.
+
+\bibitem{frantar2023gptq}
+E.~Frantar, S.~Ashkboos, T.~Hoefler, and D.~Alistarh, ``GPTQ: Accurate post-training quantization for generative pre-trained transformers,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2023.
+
+\bibitem{lin2024awq}
+J.~Lin, J.~Tang, H.~Tang, S.~Yang, W.-M. Chen, W.-C. Wang, G.~Xiao, X.~Dang, C.~Gan, and S.~Han, ``AWQ: Activation-aware weight quantization for on-device LLM compression and acceleration,'' in \emph{Proc. Mach. Learn. Syst. (MLSys)}, vol.~6, 2024.
+
+\bibitem{dettmers2023qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman, and L.~Zettlemoyer, ``QLoRA: Efficient finetuning of quantized LLMs,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~36, 2023.
+
+\bibitem{hong2024decoding}
+J.~Hong, J.~Duan, C.~Zhang, Z.~Li, C.~Xie, K.~Lieberman, J.~Diffenderfer, B.~R. Bartoldson, A.~K. Jaiswal, K.~Xu, B.~Kailkhura, D.~Hendrycks, D.~Song, Z.~Wang, and B.~Li, ``Decoding compressed trust: Scrutinizing the trustworthiness of efficient LLMs under compression,'' in \emph{Proc. 41st Int. Conf. Mach. Learn. (ICML)}, PMLR vol.~235, pp.~18611--18633, 2024.
+
+\bibitem{jaiswal2024compressing}
+A.~Jaiswal, Z.~Gan, X.~Du, B.~Zhang, Z.~Wang, and Y.~Yang, ``Compressing LLMs: The truth is rarely pure and never simple,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2024.
+
+\bibitem{xu2024beyond}
+Z.~Xu, A.~Gupta, T.~Li, O.~Bentham, and V.~Srikumar, ``Beyond perplexity: Multi-dimensional safety evaluation of LLM compression,'' in \emph{Findings Assoc. Comput. Linguist.: EMNLP 2024}, pp.~15359--15396, 2024.
+
+\bibitem{nist2023rmf}
+E.~Tabassi, ``Artificial intelligence risk management framework (AI RMF 1.0),'' National Institute of Standards and Technology, NIST AI 100-1, Gaithersburg, MD, USA, Jan.\ 2023, doi: 10.6028/NIST.AI.100-1.
+
+\bibitem{nist2024genai}
+C.~Autio, R.~Schwartz, J.~Dunietz, S.~Jain, M.~Stanley, E.~Tabassi, P.~Hall, and K.~Roberts, ``Artificial intelligence risk management framework: Generative artificial intelligence profile,'' National Institute of Standards and Technology, NIST AI 600-1, Gaithersburg, MD, USA, Jul.\ 2024, doi: 10.6028/NIST.AI.600-1.
+
+\bibitem{nist2026si}
+National Institute of Standards and Technology, ``Super intelligence risk management framework (SI RMF 2.0): Initial public draft,'' NIST SP 2400-101 ipd, Gaithersburg, MD, USA, Dec.\ 9, 2026.
+
+\bibitem{euaiact2024}
+European Parliament and Council of the European Union, ``Regulation (EU) 2024/1689 laying down harmonised rules on artificial intelligence (Artificial Intelligence Act),'' \emph{Off.\ J.\ Eur.\ Union}, L 2024/1689, Jul.\ 12, 2024.
+
+\bibitem{inkiriwang2025dimensions}
+N.~Inkiriwang, N.~B\"{o}l\"{u}c\"{u}, G.~Tarr, and M.~Rybinski, ``Do we really need all those dimensions? An intrinsic evaluation framework for compressed embeddings,'' in \emph{Findings Assoc. Comput. Linguist.: EMNLP 2025}, pp.~13305--13323, 2025.
+
+\bibitem{liu2025kan}
+Z.~Liu, Y.~Wang, S.~Vaidya, F.~Ruehle, J.~Halverson, M.~Solja\v{c}i\'{c}, T.~Y. Hou, and M.~Tegmark, ``KAN: Kolmogorov--Arnold networks,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+
+\bibitem{liang2023detectors}
+W.~Liang, M.~Yuksekgonul, Y.~Mao, E.~Wu, and J.~Zou, ``GPT detectors are biased against non-native English writers,'' \emph{Patterns}, vol.~4, no.~7, Art.~no.~100779, 2023.
+
+\bibitem{krishna2023paraphrasing}
+K.~Krishna, Y.~Song, M.~Karpinska, J.~Wieting, and M.~Iyyer, ``Paraphrasing evades detectors of AI-generated text, but retrieval is an effective defense,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~36, 2023.
+
+\bibitem{dugan2024raid}
+L.~Dugan, A.~Hwang, F.~Trhl\'{i}k, A.~Zhu, J.~M. Ludan, H.~Xu, D.~Ippolito, and C.~Callison-Burch, ``RAID: A shared benchmark for robust evaluation of machine-generated text detectors,'' in \emph{Proc. 62nd Annu. Meeting Assoc. Comput. Linguist. (ACL)}, pp.~12463--12492, 2024.
+
+\bibitem{wu2025detectionsurvey}
+J.~Wu, S.~Yang, R.~Zhan, Y.~Yuan, L.~S. Chao, and D.~F. Wong, ``A survey on LLM-generated text detection: Necessity, methods, and future directions,'' \emph{Comput. Linguist.}, vol.~51, no.~1, pp.~275--338, 2025.
+
+\end{thebibliography}
+\end{document}

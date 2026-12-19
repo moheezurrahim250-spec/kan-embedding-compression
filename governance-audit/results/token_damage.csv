@@ -1,0 +1,162 @@
+config,grouping,group,n_tokens,knn_retention,rel_error
+int8,script,Arabic/Urdu script,86,98.83721,0.79204106
+int8,script,CJK,674,98.27893,0.84016323
+int8,script,Cyrillic,86,99.302315,0.79611254
+int8,script,Greek,54,99.44444,0.74960345
+int8,script,Hangul,70,98.14286,0.8464414
+int8,script,Hebrew,54,98.33333,0.7435621
+int8,script,Indic,150,99.333336,0.7626457
+int8,script,Latin (ASCII),26629,98.511765,0.7795297
+int8,script,Latin (accented),139,98.848915,0.77982026
+int8,script,Other script,188,98.776596,0.82436967
+int8,script,Thai,30,99.666664,0.82730234
+int8,script,digits,986,99.38134,0.88596606
+int8,script,punct/symbol,377,97.87798,0.9343369
+int8,kind,digits,888,99.36936,0.88885444
+int8,kind,non-Latin char/word,689,98.650215,0.81878555
+int8,kind,punct/symbol,189,98.35979,0.8849237
+int8,kind,whole word,21929,98.61827,0.7764458
+int8,kind,word piece (##),5828,98.11084,0.8033378
+int8,freq_bin,common (10–99),7091,98.73078,0.80145234
+int8,freq_bin,frequent (≥100),1691,99.08338,0.83391863
+int8,freq_bin,rare (1–9),11841,98.43002,0.7798736
+int8,freq_bin,unseen (0),8900,98.430336,0.77544844
+int8,all,all,29523,98.53977,0.7868181
+int4,script,Arabic/Urdu script,86,87.90699,14.386958
+int4,script,CJK,674,75.96439,15.250507
+int4,script,Cyrillic,86,84.41862,14.471334
+int4,script,Greek,54,90.1852,13.629983
+int4,script,Hangul,70,76.57144,15.413915
+int4,script,Hebrew,54,85.74075,13.493447
+int4,script,Indic,150,82.73334,13.843417
+int4,script,Latin (ASCII),26629,78.58763,14.138347
+int4,script,Latin (accented),139,84.38849,14.160798
+int4,script,Other script,188,80.42554,14.948267
+int4,script,Thai,30,85.33332,15.024063
+int4,script,digits,986,88.32657,16.073698
+int4,script,punct/symbol,377,68.6207,16.949007
+int4,kind,digits,888,88.01802,16.120811
+int4,kind,non-Latin char/word,689,78.41799,14.864106
+int4,kind,punct/symbol,189,75.82012,16.092133
+int4,kind,whole word,21929,80.13544,14.081155
+int4,kind,word piece (##),5828,72.84832,14.577028
+int4,freq_bin,common (10–99),7091,81.7078,14.531526
+int4,freq_bin,frequent (≥100),1691,85.671196,15.124308
+int4,freq_bin,rare (1–9),11841,77.655594,14.144127
+int4,freq_bin,unseen (0),8900,76.92023,14.071885
+int4,all,all,29523,78.86631,14.27154
+int2,script,Arabic/Urdu script,86,13.604651,88.765205
+int2,script,CJK,674,9.080119,89.68446
+int2,script,Cyrillic,86,10.11628,89.124565
+int2,script,Greek,54,12.407408,86.87443
+int2,script,Hangul,70,13.714288,88.16875
+int2,script,Hebrew,54,15.000001,87.90613
+int2,script,Indic,150,11.800001,88.73031
+int2,script,Latin (ASCII),26629,14.56307,86.95772
+int2,script,Latin (accented),139,14.316548,87.46071
+int2,script,Other script,188,6.755319,88.99922
+int2,script,Thai,30,4.666667,89.780876
+int2,script,digits,986,36.53144,92.40416
+int2,script,punct/symbol,377,10.742705,88.1944
+int2,kind,digits,888,36.722973,92.66018
+int2,kind,non-Latin char/word,689,9.303339,89.224236
+int2,kind,punct/symbol,189,12.539683,87.63587
+int2,kind,whole word,21929,16.589447,86.907234
+int2,kind,word piece (##),5828,6.599177,87.5249
+int2,freq_bin,common (10–99),7091,19.342829,87.229385
+int2,freq_bin,frequent (≥100),1691,27.22058,87.160934
+int2,freq_bin,rare (1–9),11841,13.053797,87.246086
+int2,freq_bin,unseen (0),8900,11.896629,87.32484
+int2,all,all,29523,15.02693,87.26094
+svd_q8_r128,script,Arabic/Urdu script,86,63.3721,49.647114
+svd_q8_r128,script,CJK,674,44.525223,44.59593
+svd_q8_r128,script,Cyrillic,86,62.7907,51.36487
+svd_q8_r128,script,Greek,54,58.518524,50.596764
+svd_q8_r128,script,Hangul,70,45.714287,45.184795
+svd_q8_r128,script,Hebrew,54,57.592594,44.789772
+svd_q8_r128,script,Indic,150,57.8,44.689293
+svd_q8_r128,script,Latin (ASCII),26629,36.6544,59.924667
+svd_q8_r128,script,Latin (accented),139,55.17985,51.64478
+svd_q8_r128,script,Other script,188,52.925533,47.208965
+svd_q8_r128,script,Thai,30,58.666664,43.61385
+svd_q8_r128,script,digits,986,75.42596,41.610607
+svd_q8_r128,script,punct/symbol,377,35.331566,50.908653
+svd_q8_r128,kind,digits,888,75.72072,40.731514
+svd_q8_r128,kind,non-Latin char/word,689,49.521046,44.84108
+svd_q8_r128,kind,punct/symbol,189,37.089947,56.271152
+svd_q8_r128,kind,whole word,21929,39.802547,59.88599
+svd_q8_r128,kind,word piece (##),5828,27.614964,57.676495
+svd_q8_r128,freq_bin,common (10–99),7091,43.928925,62.91953
+svd_q8_r128,freq_bin,frequent (≥100),1691,47.060913,70.91777
+svd_q8_r128,freq_bin,rare (1–9),11841,35.51896,57.995235
+svd_q8_r128,freq_bin,unseen (0),8900,37.132584,53.289085
+svd_q8_r128,all,all,29523,38.686447,58.49944
+mlp_geo_q8_r128,script,Arabic/Urdu script,86,69.4186,46.46364
+mlp_geo_q8_r128,script,CJK,674,51.998024,43.538643
+mlp_geo_q8_r128,script,Cyrillic,86,69.06976,47.186695
+mlp_geo_q8_r128,script,Greek,54,65.30864,47.46405
+mlp_geo_q8_r128,script,Hangul,70,52.52381,43.15703
+mlp_geo_q8_r128,script,Hebrew,54,67.8395,42.649963
+mlp_geo_q8_r128,script,Indic,150,64.06667,43.167515
+mlp_geo_q8_r128,script,Latin (ASCII),26629,50.20404,54.240685
+mlp_geo_q8_r128,script,Latin (accented),139,63.381298,47.7004
+mlp_geo_q8_r128,script,Other script,188,60.01773,45.151295
+mlp_geo_q8_r128,script,Thai,30,63.111122,42.894127
+mlp_geo_q8_r128,script,digits,986,84.60446,37.05881
+mlp_geo_q8_r128,script,punct/symbol,377,45.561447,47.798336
+mlp_geo_q8_r128,kind,digits,888,84.684685,36.235424
+mlp_geo_q8_r128,kind,non-Latin char/word,689,57.78423,43.235355
+mlp_geo_q8_r128,kind,punct/symbol,189,50.970016,52.42549
+mlp_geo_q8_r128,kind,whole word,21929,53.391243,54.38299
+mlp_geo_q8_r128,kind,word piece (##),5828,39.711166,51.932537
+mlp_geo_q8_r128,freq_bin,common (10–99),7091,56.272274,56.179367
+mlp_geo_q8_r128,freq_bin,frequent (≥100),1691,65.27302,62.541557
+mlp_geo_q8_r128,freq_bin,rare (1–9),11841,48.949978,52.69005
+mlp_geo_q8_r128,freq_bin,unseen (0),8900,49.199997,49.334106
+mlp_geo_q8_r128,all,all,29523,51.718998,53.08072
+kan_geo_q8_r128,script,Arabic/Urdu script,86,64.10853,42.689476
+kan_geo_q8_r128,script,CJK,674,43.837784,43.03799
+kan_geo_q8_r128,script,Cyrillic,86,63.682167,42.73283
+kan_geo_q8_r128,script,Greek,54,57.962967,43.43672
+kan_geo_q8_r128,script,Hangul,70,51.142853,42.014545
+kan_geo_q8_r128,script,Hebrew,54,61.234562,41.132145
+kan_geo_q8_r128,script,Indic,150,53.733326,41.99594
+kan_geo_q8_r128,script,Latin (ASCII),26629,44.71128,47.925606
+kan_geo_q8_r128,script,Latin (accented),139,57.745808,43.320274
+kan_geo_q8_r128,script,Other script,188,52.81915,42.96692
+kan_geo_q8_r128,script,Thai,30,57.444443,43.22059
+kan_geo_q8_r128,script,digits,986,72.592964,38.42846
+kan_geo_q8_r128,script,punct/symbol,377,41.74182,45.51872
+kan_geo_q8_r128,kind,digits,888,72.24099,37.878838
+kan_geo_q8_r128,kind,non-Latin char/word,689,48.969524,42.466022
+kan_geo_q8_r128,kind,punct/symbol,189,46.70194,48.72162
+kan_geo_q8_r128,kind,whole word,21929,46.935715,48.118313
+kan_geo_q8_r128,kind,word piece (##),5828,37.792267,46.247173
+kan_geo_q8_r128,freq_bin,common (10–99),7091,51.136185,49.93525
+kan_geo_q8_r128,freq_bin,frequent (≥100),1691,58.9454,57.75975
+kan_geo_q8_r128,freq_bin,rare (1–9),11841,43.41835,46.460705
+kan_geo_q8_r128,freq_bin,unseen (0),8900,42.67678,44.372486
+kan_geo_q8_r128,all,all,29523,45.93786,47.31291
+kan_geo_q4_r192,script,Arabic/Urdu script,86,29.108528,55.08143
+kan_geo_q4_r192,script,CJK,674,10.499506,54.304665
+kan_geo_q4_r192,script,Cyrillic,86,25.736437,56.117607
+kan_geo_q4_r192,script,Greek,54,23.148148,56.49448
+kan_geo_q4_r192,script,Hangul,70,14.952381,52.709633
+kan_geo_q4_r192,script,Hebrew,54,15.555554,53.510975
+kan_geo_q4_r192,script,Indic,150,12.444446,54.111916
+kan_geo_q4_r192,script,Latin (ASCII),26629,20.223066,60.757088
+kan_geo_q4_r192,script,Latin (accented),139,21.223022,56.195515
+kan_geo_q4_r192,script,Other script,188,16.276596,54.66861
+kan_geo_q4_r192,script,Thai,30,16.000002,54.900486
+kan_geo_q4_r192,script,digits,986,24.012846,49.08578
+kan_geo_q4_r192,script,punct/symbol,377,17.55084,55.05297
+kan_geo_q4_r192,kind,digits,888,23.393394,48.346905
+kan_geo_q4_r192,kind,non-Latin char/word,689,12.806,53.900867
+kan_geo_q4_r192,kind,punct/symbol,189,21.040565,58.92084
+kan_geo_q4_r192,kind,whole word,21929,21.658688,60.815655
+kan_geo_q4_r192,kind,word piece (##),5828,14.339969,59.34604
+kan_geo_q4_r192,freq_bin,common (10–99),7091,26.96893,62.08279
+kan_geo_q4_r192,freq_bin,frequent (≥100),1691,38.15888,65.82569
+kan_geo_q4_r192,freq_bin,rare (1–9),11841,17.836615,59.858875
+kan_geo_q4_r192,freq_bin,unseen (0),8900,14.059925,57.345154
+kan_geo_q4_r192,all,all,29523,20.05555,59.977005

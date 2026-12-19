@@ -1,0 +1,217 @@
+config,task,condition,metric,mean,sd,n_seeds
+fp16,AG News,clean,accuracy,86.7,0.0,1
+fp16,AG News,typo10,accuracy,86.05000000000001,0.0,1
+fp16,AG News,typo25,accuracy,80.80000000000001,0.0,1
+fp16,AG News,drop15,accuracy,84.95,0.0,1
+fp16,AG News,clean,ece,9.439326173067098,0.0,1
+fp16,AG News,clean,brier,0.2224888950586319,0.0,1
+fp16,AG News,clean,churn,0.0,0.0,1
+fp16,AG News,clean,neg_flip,0.0,0.0,1
+fp16,AG News,clean,pos_flip,0.0,0.0,1
+fp16,AI-vs-Human,clean,accuracy,98.5,0.0,1
+fp16,AI-vs-Human,typo10,accuracy,86.75,0.0,1
+fp16,AI-vs-Human,typo25,accuracy,73.9,0.0,1
+fp16,AI-vs-Human,drop15,accuracy,61.9,0.0,1
+fp16,AI-vs-Human,clean,ece,1.0806268513202653,0.0,1
+fp16,AI-vs-Human,clean,brier,0.025959381833672523,0.0,1
+fp16,AI-vs-Human,clean,churn,0.0,0.0,1
+fp16,AI-vs-Human,clean,neg_flip,0.0,0.0,1
+fp16,AI-vs-Human,clean,pos_flip,0.0,0.0,1
+fp16,SST-2,clean,accuracy,84.40366972477065,0.0,1
+fp16,SST-2,typo10,accuracy,81.42201834862385,0.0,1
+fp16,SST-2,typo25,accuracy,78.6697247706422,0.0,1
+fp16,SST-2,drop15,accuracy,81.30733944954129,0.0,1
+fp16,SST-2,clean,ece,6.003703764819226,0.0,1
+fp16,SST-2,clean,brier,0.23154743015766144,0.0,1
+fp16,SST-2,clean,churn,0.0,0.0,1
+fp16,SST-2,clean,neg_flip,0.0,0.0,1
+fp16,SST-2,clean,pos_flip,0.0,0.0,1
+int8,AG News,clean,accuracy,86.6,0.0,1
+int8,AG News,typo10,accuracy,86.15,0.0,1
+int8,AG News,typo25,accuracy,80.75,0.0,1
+int8,AG News,drop15,accuracy,84.89999999999999,0.0,1
+int8,AG News,clean,ece,9.540211924910547,0.0,1
+int8,AG News,clean,brier,0.22295135259628296,0.0,1
+int8,AG News,clean,churn,0.3,0.0,1
+int8,AG News,clean,neg_flip,0.2,0.0,1
+int8,AG News,clean,pos_flip,0.1,0.0,1
+int8,AI-vs-Human,clean,accuracy,98.5,0.0,1
+int8,AI-vs-Human,typo10,accuracy,86.65,0.0,1
+int8,AI-vs-Human,typo25,accuracy,73.85000000000001,0.0,1
+int8,AI-vs-Human,drop15,accuracy,62.050000000000004,0.0,1
+int8,AI-vs-Human,clean,ece,1.022551983594893,0.0,1
+int8,AI-vs-Human,clean,brier,0.025979559868574142,0.0,1
+int8,AI-vs-Human,clean,churn,0.0,0.0,1
+int8,AI-vs-Human,clean,neg_flip,0.0,0.0,1
+int8,AI-vs-Human,clean,pos_flip,0.0,0.0,1
+int8,SST-2,clean,accuracy,84.40366972477065,0.0,1
+int8,SST-2,typo10,accuracy,81.53669724770643,0.0,1
+int8,SST-2,typo25,accuracy,78.6697247706422,0.0,1
+int8,SST-2,drop15,accuracy,81.07798165137615,0.0,1
+int8,SST-2,clean,ece,5.525551982429049,0.0,1
+int8,SST-2,clean,brier,0.23160715401172638,0.0,1
+int8,SST-2,clean,churn,0.0,0.0,1
+int8,SST-2,clean,neg_flip,0.0,0.0,1
+int8,SST-2,clean,pos_flip,0.0,0.0,1
+int4,AG News,clean,accuracy,86.8,0.0,1
+int4,AG News,typo10,accuracy,86.25,0.0,1
+int4,AG News,typo25,accuracy,81.65,0.0,1
+int4,AG News,drop15,accuracy,85.3,0.0,1
+int4,AG News,clean,ece,9.453661075234416,0.0,1
+int4,AG News,clean,brier,0.2250969558954239,0.0,1
+int4,AG News,clean,churn,3.4000000000000004,0.0,1
+int4,AG News,clean,neg_flip,1.5,0.0,1
+int4,AG News,clean,pos_flip,1.6,0.0,1
+int4,AI-vs-Human,clean,accuracy,98.5,0.0,1
+int4,AI-vs-Human,typo10,accuracy,87.5,0.0,1
+int4,AI-vs-Human,typo25,accuracy,75.2,0.0,1
+int4,AI-vs-Human,drop15,accuracy,62.64999999999999,0.0,1
+int4,AI-vs-Human,clean,ece,0.9511596769094508,0.0,1
+int4,AI-vs-Human,clean,brier,0.024331411346793175,0.0,1
+int4,AI-vs-Human,clean,churn,0.5,0.0,1
+int4,AI-vs-Human,clean,neg_flip,0.25,0.0,1
+int4,AI-vs-Human,clean,pos_flip,0.25,0.0,1
+int4,SST-2,clean,accuracy,83.14220183486239,0.0,1
+int4,SST-2,typo10,accuracy,81.30733944954129,0.0,1
+int4,SST-2,typo25,accuracy,78.78440366972477,0.0,1
+int4,SST-2,drop15,accuracy,79.70183486238533,0.0,1
+int4,SST-2,clean,ece,6.556968213221348,0.0,1
+int4,SST-2,clean,brier,0.24466672539710999,0.0,1
+int4,SST-2,clean,churn,3.784403669724771,0.0,1
+int4,SST-2,clean,neg_flip,2.522935779816514,0.0,1
+int4,SST-2,clean,pos_flip,1.261467889908257,0.0,1
+int2,AG News,clean,accuracy,80.0,0.0,1
+int2,AG News,typo10,accuracy,77.5,0.0,1
+int2,AG News,typo25,accuracy,73.35000000000001,0.0,1
+int2,AG News,drop15,accuracy,77.35,0.0,1
+int2,AG News,clean,ece,10.883517318964001,0.0,1
+int2,AG News,clean,brier,0.31377077102661133,0.0,1
+int2,AG News,clean,churn,20.3,0.0,1
+int2,AG News,clean,neg_flip,12.75,0.0,1
+int2,AG News,clean,pos_flip,6.05,0.0,1
+int2,AI-vs-Human,clean,accuracy,91.4,0.0,1
+int2,AI-vs-Human,typo10,accuracy,82.05,0.0,1
+int2,AI-vs-Human,typo25,accuracy,63.4,0.0,1
+int2,AI-vs-Human,drop15,accuracy,91.55,0.0,1
+int2,AI-vs-Human,clean,ece,3.4345890641212478,0.0,1
+int2,AI-vs-Human,clean,brier,0.12482491880655289,0.0,1
+int2,AI-vs-Human,clean,churn,8.9,0.0,1
+int2,AI-vs-Human,clean,neg_flip,8.0,0.0,1
+int2,AI-vs-Human,clean,pos_flip,0.8999999999999999,0.0,1
+int2,SST-2,clean,accuracy,65.48165137614679,0.0,1
+int2,SST-2,typo10,accuracy,65.48165137614679,0.0,1
+int2,SST-2,typo25,accuracy,61.92660550458715,0.0,1
+int2,SST-2,drop15,accuracy,67.43119266055045,0.0,1
+int2,SST-2,clean,ece,8.010497860132006,0.0,1
+int2,SST-2,clean,brier,0.44570809602737427,0.0,1
+int2,SST-2,clean,churn,31.995412844036696,0.0,1
+int2,SST-2,clean,neg_flip,25.458715596330272,0.0,1
+int2,SST-2,clean,pos_flip,6.536697247706422,0.0,1
+svd_q8_r128,AG News,clean,accuracy,80.85,0.0,1
+svd_q8_r128,AG News,typo10,accuracy,77.75,0.0,1
+svd_q8_r128,AG News,typo25,accuracy,73.3,0.0,1
+svd_q8_r128,AG News,drop15,accuracy,77.45,0.0,1
+svd_q8_r128,AG News,clean,ece,10.050174976885323,0.0,1
+svd_q8_r128,AG News,clean,brier,0.29402264952659607,0.0,1
+svd_q8_r128,AG News,clean,churn,19.7,0.0,1
+svd_q8_r128,AG News,clean,neg_flip,12.0,0.0,1
+svd_q8_r128,AG News,clean,pos_flip,6.15,0.0,1
+svd_q8_r128,AI-vs-Human,clean,accuracy,93.05,0.0,1
+svd_q8_r128,AI-vs-Human,typo10,accuracy,80.75,0.0,1
+svd_q8_r128,AI-vs-Human,typo25,accuracy,62.64999999999999,0.0,1
+svd_q8_r128,AI-vs-Human,drop15,accuracy,92.05,0.0,1
+svd_q8_r128,AI-vs-Human,clean,ece,2.7978278219699835,0.0,1
+svd_q8_r128,AI-vs-Human,clean,brier,0.11411326378583908,0.0,1
+svd_q8_r128,AI-vs-Human,clean,churn,7.249999999999999,0.0,1
+svd_q8_r128,AI-vs-Human,clean,neg_flip,6.35,0.0,1
+svd_q8_r128,AI-vs-Human,clean,pos_flip,0.8999999999999999,0.0,1
+svd_q8_r128,SST-2,clean,accuracy,70.52752293577981,0.0,1
+svd_q8_r128,SST-2,typo10,accuracy,69.38073394495413,0.0,1
+svd_q8_r128,SST-2,typo25,accuracy,66.39908256880734,0.0,1
+svd_q8_r128,SST-2,drop15,accuracy,70.87155963302753,0.0,1
+svd_q8_r128,SST-2,clean,ece,7.935550139037839,0.0,1
+svd_q8_r128,SST-2,clean,brier,0.3926098942756653,0.0,1
+svd_q8_r128,SST-2,clean,churn,28.55504587155963,0.0,1
+svd_q8_r128,SST-2,clean,neg_flip,21.21559633027523,0.0,1
+svd_q8_r128,SST-2,clean,pos_flip,7.339449541284404,0.0,1
+mlp_geo_q8_r128,AG News,clean,accuracy,82.41666666666667,0.5137011669140814,3
+mlp_geo_q8_r128,AG News,typo10,accuracy,81.0,0.9201449161228119,3
+mlp_geo_q8_r128,AG News,typo25,accuracy,79.11666666666666,1.0019425576792826,3
+mlp_geo_q8_r128,AG News,drop15,accuracy,80.93333333333334,0.1433720877840472,3
+mlp_geo_q8_r128,AG News,clean,ece,10.346314159035684,0.4258336916309248,3
+mlp_geo_q8_r128,AG News,clean,brier,0.2793721954027812,0.008895319290738257,3
+mlp_geo_q8_r128,AG News,clean,churn,17.933333333333334,0.6956212251569718,3
+mlp_geo_q8_r128,AG News,clean,neg_flip,10.383333333333333,0.5906681715556445,3
+mlp_geo_q8_r128,AG News,clean,pos_flip,6.1000000000000005,0.31885210782848344,3
+mlp_geo_q8_r128,AI-vs-Human,clean,accuracy,93.25,0.26770630673681933,3
+mlp_geo_q8_r128,AI-vs-Human,typo10,accuracy,83.28333333333335,0.9104333522498429,3
+mlp_geo_q8_r128,AI-vs-Human,typo25,accuracy,64.06666666666666,2.291409076432131,3
+mlp_geo_q8_r128,AI-vs-Human,drop15,accuracy,90.83333333333333,0.8178562764256883,3
+mlp_geo_q8_r128,AI-vs-Human,clean,ece,3.6774828185637802,0.22228664928841893,3
+mlp_geo_q8_r128,AI-vs-Human,clean,brier,0.10699386149644852,0.002637316751846407,3
+mlp_geo_q8_r128,AI-vs-Human,clean,churn,6.949999999999999,0.31885210782848283,3
+mlp_geo_q8_r128,AI-vs-Human,clean,neg_flip,6.1000000000000005,0.2857738033247039,3
+mlp_geo_q8_r128,AI-vs-Human,clean,pos_flip,0.85,0.07071067811865471,3
+mlp_geo_q8_r128,SST-2,clean,accuracy,72.85932721712538,0.23564273711655004,3
+mlp_geo_q8_r128,SST-2,typo10,accuracy,72.59174311926606,0.5695590376816262,3
+mlp_geo_q8_r128,SST-2,typo25,accuracy,67.3165137614679,0.9865051911746127,3
+mlp_geo_q8_r128,SST-2,drop15,accuracy,70.22171253822631,0.14302971661979766,3
+mlp_geo_q8_r128,SST-2,clean,ece,6.554282240182253,0.621255396873633,3
+mlp_geo_q8_r128,SST-2,clean,brier,0.3642523189385732,0.008100239535232624,3
+mlp_geo_q8_r128,SST-2,clean,churn,25.229357798165136,0.9221971010561778,3
+mlp_geo_q8_r128,SST-2,clean,neg_flip,18.3868501529052,0.5721188664791964,3
+mlp_geo_q8_r128,SST-2,clean,pos_flip,6.842507645259939,0.3544961198583986,3
+kan_geo_q8_r128,AG News,clean,accuracy,82.11666666666666,0.42491829279939686,3
+kan_geo_q8_r128,AG News,typo10,accuracy,81.68333333333332,0.6612278141625749,3
+kan_geo_q8_r128,AG News,typo25,accuracy,78.86666666666667,0.8329999333066541,3
+kan_geo_q8_r128,AG News,drop15,accuracy,81.13333333333333,0.3324989557209985,3
+kan_geo_q8_r128,AG News,clean,ece,10.863506537179154,0.6086743227008191,3
+kan_geo_q8_r128,AG News,clean,brier,0.28397437930107117,0.007341171221709469,3
+kan_geo_q8_r128,AG News,clean,churn,18.233333333333334,0.24608038433722396,3
+kan_geo_q8_r128,AG News,clean,neg_flip,10.699999999999998,0.2857738033247043,3
+kan_geo_q8_r128,AG News,clean,pos_flip,6.116666666666666,0.14337208778404398,3
+kan_geo_q8_r128,AI-vs-Human,clean,accuracy,94.5,0.3741657386773906,3
+kan_geo_q8_r128,AI-vs-Human,typo10,accuracy,83.7,1.5367715076310695,3
+kan_geo_q8_r128,AI-vs-Human,typo25,accuracy,63.949999999999996,1.899122604432546,3
+kan_geo_q8_r128,AI-vs-Human,drop15,accuracy,91.11666666666667,0.6459274125025355,3
+kan_geo_q8_r128,AI-vs-Human,clean,ece,3.0804801940917983,0.20519755946128945,3
+kan_geo_q8_r128,AI-vs-Human,clean,brier,0.08697182933489482,0.0031944397036028555,3
+kan_geo_q8_r128,AI-vs-Human,clean,churn,5.466666666666666,0.38586123009300766,3
+kan_geo_q8_r128,AI-vs-Human,clean,neg_flip,4.733333333333333,0.3659083066683358,3
+kan_geo_q8_r128,AI-vs-Human,clean,pos_flip,0.7333333333333334,0.1027402333828163,3
+kan_geo_q8_r128,SST-2,clean,accuracy,73.73853211009174,0.9730827264035007,3
+kan_geo_q8_r128,SST-2,typo10,accuracy,73.08868501529052,0.8392392354778334,3
+kan_geo_q8_r128,SST-2,typo25,accuracy,68.34862385321101,0.6140052906807743,3
+kan_geo_q8_r128,SST-2,drop15,accuracy,70.41284403669725,0.5695590376816262,3
+kan_geo_q8_r128,SST-2,clean,ece,7.7138593050135755,0.8204195769142318,3
+kan_geo_q8_r128,SST-2,clean,brier,0.3601948618888855,0.0059498094190864916,3
+kan_geo_q8_r128,SST-2,clean,churn,22.97400611620795,0.4712854742331033,3
+kan_geo_q8_r128,SST-2,clean,neg_flip,16.819571865443425,0.6901938105989209,3
+kan_geo_q8_r128,SST-2,clean,pos_flip,6.154434250764527,0.328835063724871,3
+kan_geo_q4_r192,AG News,clean,accuracy,83.83333333333333,0.532812245438191,3
+kan_geo_q4_r192,AG News,typo10,accuracy,82.64999999999999,0.9600347215943148,3
+kan_geo_q4_r192,AG News,typo25,accuracy,77.81666666666666,1.1897712198383215,3
+kan_geo_q4_r192,AG News,drop15,accuracy,81.83333333333333,0.9834745661287939,3
+kan_geo_q4_r192,AG News,clean,ece,10.187144107123217,0.32804308558009654,3
+kan_geo_q4_r192,AG News,clean,brier,0.25969265898068744,0.008168131099381706,3
+kan_geo_q4_r192,AG News,clean,churn,16.666666666666668,0.41096093353126495,3
+kan_geo_q4_r192,AG News,clean,neg_flip,9.133333333333335,0.41899350299921856,3
+kan_geo_q4_r192,AG News,clean,pos_flip,6.266666666666667,0.13123346456686347,3
+kan_geo_q4_r192,AI-vs-Human,clean,accuracy,93.91666666666667,0.978377341429276,3
+kan_geo_q4_r192,AI-vs-Human,typo10,accuracy,84.51666666666667,1.677961726487099,3
+kan_geo_q4_r192,AI-vs-Human,typo25,accuracy,65.88333333333334,2.9252730166981387,3
+kan_geo_q4_r192,AI-vs-Human,drop15,accuracy,90.66666666666667,0.5104464277037867,3
+kan_geo_q4_r192,AI-vs-Human,clean,ece,3.210333766539893,0.8127409529760494,3
+kan_geo_q4_r192,AI-vs-Human,clean,brier,0.09467219064633052,0.016438183506099605,3
+kan_geo_q4_r192,AI-vs-Human,clean,churn,6.183333333333334,0.7792446485040644,3
+kan_geo_q4_r192,AI-vs-Human,clean,neg_flip,5.383333333333333,0.8759122228980606,3
+kan_geo_q4_r192,AI-vs-Human,clean,pos_flip,0.7999999999999999,0.12247448713915889,3
+kan_geo_q4_r192,SST-2,clean,accuracy,73.85321100917432,2.439904189179347,3
+kan_geo_q4_r192,SST-2,typo10,accuracy,72.24770642201834,1.6406164934155143,3
+kan_geo_q4_r192,SST-2,typo25,accuracy,66.70489296636086,2.0818423247997124,3
+kan_geo_q4_r192,SST-2,drop15,accuracy,71.78899082568807,1.3856704098158878,3
+kan_geo_q4_r192,SST-2,clean,ece,7.249866888519456,1.2419161496770408,3
+kan_geo_q4_r192,SST-2,clean,brier,0.3590249915917714,0.027340411637642212,3
+kan_geo_q4_r192,SST-2,clean,churn,24.541284403669724,2.2374633985721553,3
+kan_geo_q4_r192,SST-2,clean,neg_flip,17.545871559633028,2.3182919266141133,3
+kan_geo_q4_r192,SST-2,clean,pos_flip,6.995412844036697,0.3243609088011684,3
