@@ -20,8 +20,5 @@ This folder builds on the KAN embedding-compression study in the rest of this re
 | `governance/` | NIST AI RMF profile, risk register (audited), release-gate policy, model cards |
 | `paper/` | LaTeX source and PDF |
 
-## Running time
-On a single NVIDIA T4 GPU the main audit takes approximately 22 minutes and the fairness audit a few minutes more (under 30 minutes in total). Compressed checkpoints from the main study are required.
-
 ## Data
 AG News, SST-2 (GLUE), an AI-vs-human essay set, and the human-essay sets of Liang et al. (2023), *Patterns* 4(7):100779 (Hugging Face `WxWx/ChatGPT-Detector-Bias`, MIT licence).
