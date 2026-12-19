@@ -1,6 +1,6 @@
 # Governance Audit: NIST AI RMF–Aligned Risk Audit of Compressed Embeddings
 
-Companion code and evidence for the paper *"Accuracy Is Not Enough: A NIST AI RMF–Aligned Risk Audit and Release Gate for Compressed Language-Model Embeddings"* (M. U. Rahim, FAST-NUCES Karachi).
+Companion code and evidence for the paper *"Accuracy Is Not Enough: A NIST AI RMF–Aligned Risk Audit and Release Gate for Compressed Language-Model Embeddings"* (M. U. Rahim and N. Arif, FAST-NUCES Karachi).
 
 This folder builds on the KAN embedding-compression study in the rest of this repository. The compressed embedding tables from that study (int8/int4/int2, SVD, MLP and KAN codes) are audited against the uncompressed fp16 table on six risk indicators mapped to NIST AI RMF MEASURE subcategories, and are then passed through a pre-registered, use-dependent release gate.
 
